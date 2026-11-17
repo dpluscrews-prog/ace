@@ -1,0 +1,725 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex, nofollow, noarchive">
+<style>body{margin:0}img{max-width:100%}[hidden]{display:none!important}</style>
+<title>A.C.E. Main Gate</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Big+Shoulders+Stencil+Display:wght@700;900&family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans+KR:wght@400;500;700&family=Noto+Serif+KR:wght@700&display=swap">
+<style>
+/* Layout: a fixed blast-door overlay (warning strip on top, checkpoint console at the bottom)
+   that splits open onto a scrolling lobby. Single deliberate dark look: black steel and signal red. */
+:root {
+  --void: #080606;
+  --steel: #171213;
+  --steel-hi: #241c1d;
+  --line: #3b2b2d;
+  --red: #d01430;
+  --red-dim: #5c0b16;
+  --bone: #ebe4e2;
+  --ash: #9a8b8a;
+  --ok: #e8b04a;
+
+  --f-stencil: "Big Shoulders Stencil Display", "Saira Stencil One", Impact, "Arial Narrow", sans-serif;
+  --f-body: "IBM Plex Sans KR", "Apple SD Gothic Neo", "Malgun Gothic", system-ui, sans-serif;
+  --f-mono: "IBM Plex Mono", ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace;
+
+  --gutter-l: max(16px, env(safe-area-inset-left, 0px));
+  --gutter-r: max(16px, env(safe-area-inset-right, 0px));
+  color-scheme: dark;
+}
+* { box-sizing: border-box; }
+html, body { background: var(--void); color: var(--bone); }
+body { font-family: var(--f-body); font-size: 15px; line-height: 1.65; }
+body.locked { overflow: hidden; }
+::selection { background: var(--red); color: var(--bone); }
+:focus-visible { outline: 2px solid var(--red); outline-offset: 3px; }
+
+.redact { background: var(--bone); color: transparent; border-radius: 1px; user-select: none; padding: 0 .1em; }
+.mono { font-family: var(--f-mono); }
+
+/* ---------- GATE OVERLAY ---------- */
+.gate { position: fixed; inset: 0; z-index: 50; overflow: hidden; background: #000; }
+.gate.opened { pointer-events: none; }
+
+.doors { position: absolute; inset: 0; }
+.door {
+  position: absolute; top: 0; bottom: 0; width: 50%; overflow: hidden;
+  background:
+    repeating-linear-gradient(180deg, transparent 0 calc(25% - 1px), rgba(0,0,0,.55) calc(25% - 1px) 25%),
+    linear-gradient(180deg, var(--steel-hi), var(--steel) 40%, #0e0a0b);
+  transition: transform 1.7s cubic-bezier(.7,0,.2,1);
+}
+.door.left  { left: 0;  border-right: 1px solid #000; }
+.door.right { right: 0; border-left: 1px solid #000; }
+.door::after { /* hazard band at the seam */
+  content: ""; position: absolute; top: 0; bottom: 0; width: 22px;
+  background: repeating-linear-gradient(-45deg, var(--red) 0 12px, #0b0808 12px 24px);
+  opacity: .9;
+}
+.door.left::after  { right: 0; }
+.door.right::after { left: 0; background: repeating-linear-gradient(45deg, var(--red) 0 12px, #0b0808 12px 24px); }
+
+.door .emblem {
+  position: absolute; top: calc(50% - 125px); width: min(58vw, 40vh, 330px); height: auto; aspect-ratio: 1;
+  max-width: none; z-index: 2; filter: drop-shadow(0 0 18px rgba(208,20,48,.25));
+}
+.door.left  .emblem { left: 100%; transform: translate(-50%, -50%); }
+.door.right .emblem { left: 0;    transform: translate(-50%, -50%); }
+
+.door .stencil {
+  position: absolute; font-family: var(--f-stencil); font-weight: 900; color: var(--red-dim);
+  letter-spacing: .04em; line-height: .85; text-transform: uppercase; user-select: none;
+}
+.door.left .stencil  { left: var(--gutter-l); bottom: 30%; font-size: clamp(40px, 9vw, 120px); }
+.door.right .stencil { right: calc(var(--gutter-r) + 10px); bottom: 30%; font-size: clamp(40px, 9vw, 120px); text-align: right; }
+.door .plate {
+  position: absolute; font-family: var(--f-mono); font-size: 11px; letter-spacing: .12em; color: var(--ash);
+  text-transform: uppercase; border: 1px solid var(--line); padding: 4px 8px; background: rgba(0,0,0,.35); white-space: nowrap;
+}
+.door.left .plate  { left: var(--gutter-l); top: calc(64px + env(safe-area-inset-top, 0px)); }
+.door.right .plate { right: calc(var(--gutter-r) + 10px); top: calc(64px + env(safe-area-inset-top, 0px)); }
+
+.beam {
+  position: absolute; top: 0; bottom: 0; left: 50%; width: 2px; transform: translateX(-50%);
+  background: var(--red); box-shadow: 0 0 24px 6px rgba(208,20,48,.55); opacity: 0;
+  transition: opacity .3s, width 1.7s cubic-bezier(.7,0,.2,1);
+}
+
+.gate.unlocking .door.left  { animation: jolt-l .35s steps(2) 2; }
+.gate.unlocking .door.right { animation: jolt-r .35s steps(2) 2; }
+.gate.unlocking .beam { opacity: 1; }
+@keyframes jolt-l { 50% { transform: translateX(-3px); } }
+@keyframes jolt-r { 50% { transform: translateX(3px); } }
+.gate.opened .door.left  { transform: translateX(-101%); }
+.gate.opened .door.right { transform: translateX(101%); }
+.gate.opened .beam { opacity: 0; width: 100%; transition: opacity 1.2s .5s, width 1.7s cubic-bezier(.7,0,.2,1); }
+
+/* warning strip */
+.strip {
+  position: absolute; top: 0; left: 0; right: 0; z-index: 3;
+  padding-top: env(safe-area-inset-top, 0px);
+  padding-left: var(--gutter-l); padding-right: var(--gutter-r);
+  background: rgba(8,6,6,.92); border-bottom: 1px solid var(--red-dim);
+  font-family: var(--f-mono); font-size: 11.5px; letter-spacing: .08em; text-transform: uppercase;
+  transition: transform .6s ease;
+}
+.strip-inner { display: flex; align-items: center; gap: 14px; min-height: 44px; }
+.lamp { width: 10px; height: 10px; border-radius: 50%; background: var(--red); flex: none; box-shadow: 0 0 10px var(--red); animation: lamp 1.4s ease-in-out infinite; }
+@keyframes lamp { 50% { opacity: .25; box-shadow: none; } }
+.strip .warn { color: var(--bone); flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.strip .meta { color: var(--ash); flex: none; display: flex; gap: 14px; font-variant-numeric: tabular-nums; }
+.gate.opened .strip { transform: translateY(-120%); opacity: 0; }
+.gate.opened .console { opacity: 0; }
+
+/* checkpoint console */
+.console {
+  position: absolute; z-index: 3; left: 50%; transform: translateX(-50%);
+  bottom: calc(20px + env(safe-area-inset-bottom, 0px));
+  width: min(560px, calc(100% - 32px - env(safe-area-inset-left, 0px) - env(safe-area-inset-right, 0px)));
+  background: rgba(10,7,8,.94); border: 1px solid var(--line); border-top: 2px solid var(--red);
+  padding: 18px 20px 20px; display: grid; gap: 14px;
+  transition: opacity .5s ease, transform .6s ease;
+  backdrop-filter: blur(4px);
+}
+.gate.opened .console { transform: translate(-50%, 40px); }
+.c-head { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; font-family: var(--f-mono); font-size: 11px; letter-spacing: .14em; text-transform: uppercase; color: var(--ash); }
+.c-head b { color: var(--red); font-weight: 500; }
+.c-title { font-size: 19px; font-weight: 700; margin: 0; letter-spacing: -.01em; text-wrap: balance; }
+.c-title small { display: block; font-size: 13px; font-weight: 400; color: var(--ash); margin-top: 2px; letter-spacing: 0; }
+
+.field { display: grid; gap: 6px; }
+.field label { font-family: var(--f-mono); font-size: 11px; letter-spacing: .14em; text-transform: uppercase; color: var(--ash); }
+.field input {
+  font: 500 16px var(--f-mono); color: var(--bone); background: #000; border: 1px solid var(--line);
+  padding: 11px 12px; letter-spacing: .06em; text-transform: uppercase; width: 100%;
+}
+.field input::placeholder { color: #5d5050; }
+.field input:focus { border-color: var(--red); outline: none; }
+
+.actions { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
+.btn {
+  font: 700 14px var(--f-body); letter-spacing: .04em; cursor: pointer;
+  background: var(--red); color: #fff; border: 0; padding: 12px 20px; flex: 1 1 auto;
+  clip-path: polygon(0 0, calc(100% - 10px) 0, 100% 10px, 100% 100%, 10px 100%, 0 calc(100% - 10px));
+  transition: background .15s;
+}
+.btn:hover { background: #ee2141; }
+.btn:disabled { background: var(--red-dim); color: var(--ash); cursor: progress; }
+.btn.ghost { background: transparent; color: var(--ash); border: 1px solid var(--line); clip-path: none; flex: 0 1 auto; }
+.btn.ghost:hover { color: var(--bone); border-color: var(--ash); }
+
+.log { font-family: var(--f-mono); font-size: 12.5px; line-height: 1.7; margin: 0; padding: 0; list-style: none; color: var(--ash); min-height: 0; }
+.log li { display: flex; justify-content: space-between; gap: 12px; }
+.log li span:last-child { color: var(--bone); flex: none; }
+.log li.pass span:last-child { color: var(--ok); }
+.log li.grant { color: var(--red); font-weight: 500; }
+.bar { height: 3px; background: var(--line); overflow: hidden; }
+.bar i { display: block; height: 100%; width: 0; background: var(--red); transition: width .4s linear; }
+
+.granted { font-family: var(--f-stencil); font-weight: 900; font-size: 44px; line-height: 1; color: var(--red); letter-spacing: .03em; text-transform: uppercase; }
+
+/* ---------- LOBBY: government-portal layout ---------- */
+.lobby { --f-serif: "Noto Serif KR", "Source Serif 4", Georgia, "Times New Roman", serif; background: var(--void); word-break: keep-all; overflow-wrap: anywhere; }
+.wrap { max-width: 1120px; margin: 0 auto; padding-left: var(--gutter-l); padding-right: var(--gutter-r); }
+.lobby a { color: var(--bone); text-decoration-color: var(--red); text-underline-offset: 3px; }
+.lobby a:hover { color: #fff; text-decoration-color: #fff; }
+
+/* official-site banner */
+.offbanner { background: #000; font-size: 12.5px; color: var(--ash); border-bottom: 1px solid #1d1516; }
+.offbanner .wrap { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 6px 20px; padding-block: 6px; }
+.offbanner details { min-width: 0; }
+.offbanner summary { cursor: pointer; list-style: none; display: inline-flex; align-items: center; gap: 8px; }
+.offbanner summary::-webkit-details-marker { display: none; }
+.offbanner summary .how { color: var(--bone); text-decoration: underline; text-decoration-color: var(--red); text-underline-offset: 3px; }
+.offbanner summary .how::after { content: " ▾"; font-size: 10px; }
+.offbanner details[open] summary .how::after { content: " ▴"; }
+.flag { width: 16px; height: 11px; flex: none; background: linear-gradient(180deg, var(--red) 0 33%, #000 33% 66%, var(--red) 66%); outline: 1px solid var(--line); }
+.offbanner .explain { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 260px), 1fr)); gap: 12px 28px; padding: 14px 0 8px; }
+.offbanner .explain div { display: flex; gap: 10px; align-items: flex-start; }
+.offbanner .explain svg { flex: none; width: 28px; height: 28px; }
+.offbanner .explain p { margin: 0; line-height: 1.55; }
+.offbanner .explain b { color: var(--bone); }
+.session { font-family: var(--f-mono); font-size: 11.5px; letter-spacing: .08em; text-transform: uppercase; }
+.session b { color: var(--bone); font-weight: 500; }
+.session .cl { color: var(--red); }
+
+/* masthead */
+.masthead { background: linear-gradient(180deg, #1a1314, #110c0d); border-bottom: 4px solid var(--red); }
+.masthead .wrap { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 18px 32px; padding-block: 22px; }
+.identity { display: flex; align-items: center; gap: 16px; min-width: 0; text-decoration: none; }
+.identity svg { width: 72px; height: 72px; flex: none; }
+.identity .nm { font-family: var(--f-serif); font-weight: 700; font-size: clamp(19px, 2.4vw, 26px); line-height: 1.2; color: var(--bone); text-wrap: balance; }
+.identity .sub { display: block; font-family: var(--f-mono); font-size: 11.5px; letter-spacing: .14em; color: var(--ash); margin-top: 4px; text-transform: uppercase; }
+.utility { display: grid; gap: 10px; justify-items: end; }
+.utility ul { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 4px 18px; font-size: 13px; }
+.search { display: flex; width: min(320px, 100%); }
+.search input { flex: 1; min-width: 0; font: 15px var(--f-body); background: #000; color: var(--bone); border: 1px solid var(--line); border-right: 0; padding: 8px 10px; }
+.search input:focus { outline: none; border-color: var(--red); }
+.search button { font: 700 13px var(--f-body); background: var(--red); color: #fff; border: 0; padding: 0 16px; cursor: pointer; }
+.search button:hover { background: #ee2141; }
+
+/* primary nav */
+.mainnav { background: #0d0909; border-bottom: 1px solid var(--line); position: sticky; top: env(safe-area-inset-top, 0px); z-index: 20; }
+.mainnav .wrap { display: flex; align-items: stretch; }
+.mainnav ul { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; }
+.mainnav a { display: block; padding: 14px 16px 12px; font-weight: 700; font-size: 14.5px; text-decoration: none; border-bottom: 3px solid transparent; }
+.mainnav li:first-child a { padding-left: 0; }
+.mainnav a:hover, .mainnav a[aria-current] { border-bottom-color: var(--red); }
+.menu-btn { display: none; font: 700 14px var(--f-body); color: var(--bone); background: none; border: 1px solid var(--line); padding: 8px 14px; margin-block: 8px; cursor: pointer; }
+
+/* threat-level band */
+.threat { background: linear-gradient(90deg, var(--red-dim), #1b0b0e 70%); border-bottom: 1px solid var(--red-dim); }
+.threat .wrap { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 22px; padding-block: 12px; }
+.threat .lbl { font-family: var(--f-mono); font-size: 11.5px; letter-spacing: .14em; text-transform: uppercase; color: #f0c9cf; }
+.meter { display: flex; gap: 3px; }
+.meter i { width: 26px; height: 10px; background: rgba(255,255,255,.12); }
+.meter i.on { background: var(--red); box-shadow: 0 0 8px rgba(208,20,48,.6); }
+.threat .lvl { font-weight: 700; }
+.threat .lvl span { color: var(--ash); font-weight: 400; margin-left: 6px; font-size: 13px; }
+.threat a { margin-left: auto; font-size: 13px; }
+
+/* feature */
+.feature .wrap { display: grid; grid-template-columns: minmax(0, 1.7fr) minmax(0, 1fr); gap: 40px; padding-block: 48px; }
+.kicker { font-family: var(--f-mono); font-size: 12px; letter-spacing: .14em; text-transform: uppercase; color: var(--red); margin: 0 0 12px; }
+.feature h1 { font-family: var(--f-serif); font-weight: 700; font-size: clamp(28px, 4.2vw, 44px); line-height: 1.25; margin: 0; letter-spacing: -.01em; text-wrap: balance; }
+.feature .lede { max-width: 62ch; color: #d3cac8; margin: 18px 0 0; font-size: 16px; }
+.byline { margin: 18px 0 0; font-size: 13px; color: var(--ash); }
+.cta { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 24px; }
+.cta a { font-weight: 700; font-size: 14px; padding: 11px 18px; text-decoration: none; border: 1px solid var(--line); }
+.cta a.primary { background: var(--red); border-color: var(--red); color: #fff; }
+.cta a.primary:hover { background: #ee2141; }
+.cta a:not(.primary):hover { border-color: var(--bone); }
+
+.quick { background: var(--steel); border-top: 3px solid var(--red); align-self: start; }
+.quick h2 { font-size: 15px; margin: 0; padding: 14px 18px; border-bottom: 1px solid var(--line); }
+.quick ul { list-style: none; margin: 0; padding: 0; }
+.quick a { display: flex; justify-content: space-between; gap: 12px; padding: 13px 18px; border-bottom: 1px solid var(--line); text-decoration: none; font-size: 14.5px; }
+.quick li:last-child a { border-bottom: 0; }
+.quick a::after { content: "→"; color: var(--red); }
+.quick a:hover { background: var(--steel-hi); }
+
+/* sections */
+.sec { border-top: 1px solid var(--line); }
+.sec .wrap { padding-block: 44px; }
+.sec-head { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; gap: 8px 16px; margin-bottom: 22px; }
+.sec-head h2 { font-family: var(--f-serif); font-size: clamp(22px, 2.6vw, 28px); margin: 0; }
+.sec-head h2::before { content: ""; display: block; width: 40px; height: 4px; background: var(--red); margin-bottom: 12px; }
+.sec-head p { margin: 0; color: var(--ash); font-size: 14px; }
+
+.mission { background: #0d0909; }
+.verbs { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); border: 1px solid var(--line); }
+.verb { padding: 22px 22px 24px; display: grid; gap: 6px; align-content: start; }
+.verb + .verb { border-left: 1px solid var(--line); }
+.verb .la { font-family: var(--f-stencil); font-weight: 900; font-size: clamp(30px, 4vw, 44px); line-height: 1; letter-spacing: .04em; }
+.verb .ko { font-weight: 700; color: var(--red); }
+.verb .gl { font-size: 14px; color: var(--ash); }
+
+.cols { display: grid; grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr); gap: 48px; }
+.news { list-style: none; margin: 0; padding: 0; border-top: 1px solid var(--line); }
+.news li { display: grid; grid-template-columns: 92px minmax(0, 1fr); gap: 4px 16px; padding: 14px 0; border-bottom: 1px solid var(--line); }
+.news time { font-family: var(--f-mono); font-size: 13px; color: var(--ash); font-variant-numeric: tabular-nums; padding-top: 2px; }
+.news .tag { display: inline-block; font-family: var(--f-mono); font-size: 10.5px; letter-spacing: .1em; border: 1px solid var(--line); color: var(--ash); padding: 1px 6px; margin-right: 8px; vertical-align: 2px; }
+.news .tag.fix { color: var(--ok); border-color: #5b4520; }
+.news .tag.alert { color: var(--red); border-color: var(--red-dim); }
+.news a { font-weight: 500; text-decoration: none; }
+.news a:hover { text-decoration: underline; }
+.more { display: inline-block; margin-top: 16px; font-size: 14px; }
+
+.files { list-style: none; margin: 0; padding: 0; border-top: 1px solid var(--line); }
+.file a { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 2px 14px; padding: 13px 0; border-bottom: 1px solid var(--line); text-decoration: none; }
+.file .code { font-family: var(--f-mono); font-size: 11px; letter-spacing: .1em; color: var(--ash); }
+.file b { font-size: 15.5px; grid-column: 1; }
+.file .seal-tag { grid-column: 2; grid-row: 1 / span 2; align-self: center; font-family: var(--f-mono); font-size: 10.5px; letter-spacing: .12em; color: var(--red); border: 1px solid var(--red-dim); padding: 3px 7px; white-space: nowrap; }
+.file .seal-tag.open { color: var(--ok); border-color: #5b4520; }
+.file a:hover b { text-decoration: underline; text-decoration-color: var(--red); }
+
+/* footer */
+.foot { background: #000; border-top: 4px solid var(--red); font-size: 13.5px; }
+.totop { border-bottom: 1px solid #1d1516; }
+.totop .wrap { padding-block: 12px; }
+.totop button, .agency-row button { font: 500 13px var(--f-body); color: var(--bone); background: none; border: 0; padding: 0; cursor: pointer; text-decoration: underline; text-decoration-color: var(--red); text-underline-offset: 3px; }
+.fcols { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 28px; padding-block: 32px; }
+.fcols h3 { font-size: 13px; letter-spacing: .06em; margin: 0 0 10px; color: var(--ash); font-weight: 500; }
+.fcols ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+.fcols a { text-decoration: none; }
+.fcols a:hover { text-decoration: underline; }
+.fcols .contact p { margin: 0 0 6px; color: var(--ash); }
+.fcols .contact b { color: var(--bone); font-family: var(--f-mono); font-weight: 500; }
+.agency { background: #0d0909; border-top: 1px solid #1d1516; }
+.agency .wrap { display: grid; gap: 16px; padding-block: 24px 30px; }
+.agency .id { display: flex; align-items: center; gap: 14px; }
+.agency .id svg { width: 52px; height: 52px; flex: none; }
+.agency .id div { font-family: var(--f-serif); font-weight: 700; font-size: 16px; line-height: 1.35; }
+.agency .id small { display: block; font-family: var(--f-mono); font-weight: 400; font-size: 11px; letter-spacing: .14em; color: var(--red); }
+.agency p { margin: 0; color: var(--ash); max-width: 72ch; font-size: 13px; }
+.agency-row { display: flex; flex-wrap: wrap; gap: 6px 20px; font-size: 13px; }
+.agency-row a { text-decoration: none; }
+.agency-row a:hover { text-decoration: underline; }
+
+/* access-denied toast */
+.toast {
+  position: fixed; z-index: 60; left: 50%; transform: translateX(-50%);
+  bottom: calc(18px + env(safe-area-inset-bottom, 0px));
+  width: min(440px, calc(100% - 32px)); background: #0d0909; border: 1px solid var(--red-dim); border-left: 4px solid var(--red);
+  padding: 12px 16px; font-size: 14px; box-shadow: 0 10px 30px rgba(0,0,0,.6);
+}
+.toast b { display: block; font-family: var(--f-mono); font-size: 11px; letter-spacing: .14em; color: var(--red); font-weight: 500; margin-bottom: 2px; }
+
+@media (max-width: 860px) {
+  .feature .wrap, .cols { grid-template-columns: 1fr; gap: 32px; }
+  .fcols { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .utility { justify-items: start; width: 100%; }
+  .search { width: 100%; }
+}
+@media (max-width: 720px) {
+  .verbs { grid-template-columns: 1fr; }
+  .verb + .verb { border-left: 0; border-top: 1px solid var(--line); }
+  .identity svg { width: 54px; height: 54px; }
+  .utility ul { display: none; }
+  .menu-btn { display: block; }
+  .mainnav .wrap { flex-direction: column; }
+  .mainnav ul { display: none; flex-direction: column; padding-bottom: 8px; }
+  .mainnav.open ul { display: flex; }
+  .mainnav li a, .mainnav li:first-child a { padding: 10px 0; border-bottom: 1px solid var(--line); }
+  .threat a { margin-left: 0; }
+  .news li { grid-template-columns: 1fr; }
+  .strip .meta .site { display: none; }
+  .door .plate { font-size: 10px; letter-spacing: .08em; }
+  .door .plate .x { display: none; }
+  .door .emblem { top: 36%; }
+  .door.left .stencil, .door.right .stencil { bottom: auto; top: calc(36% + min(29vw, 23vh, 170px) + 20px); }
+}
+@media (max-width: 440px) { .fcols { grid-template-columns: 1fr; } }
+@media (max-height: 640px) {
+  .door .emblem { top: 34%; width: min(40vw, 38vh, 260px); }
+  .door .stencil { display: none; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .door, .beam, .strip, .console { transition-duration: .01s !important; }
+  .gate.unlocking .door { animation: none !important; }
+  .lamp { animation: none; }
+  .gate.opened { transition: opacity .3s; opacity: 0; }
+}
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <defs>
+    <symbol id="emblem" viewBox="0 0 200 200">
+      <path id="ring" d="M100,100 m-88,0 a88,88 0 1,1 176,0 a88,88 0 1,1 -176,0" fill="none"/>
+      <circle cx="100" cy="100" r="98" fill="#0b0808" stroke="#d01430" stroke-width="2.5"/>
+      <circle cx="100" cy="100" r="79" fill="none" stroke="#d01430" stroke-width="1"/>
+      <text font-family="IBM Plex Mono, monospace" font-size="8.6" font-weight="500" fill="#ebe4e2" letter-spacing="1.2">
+        <textPath href="#ring" textLength="548" lengthAdjust="spacing">ANOMALY CONTROL AND EVALUATION AGENCY ✕ INTELLIGE · CONTINE · SERVA ✕</textPath>
+      </text>
+      <!-- containment triangle -->
+      <path d="M100 152 L52 69 L148 69 Z" fill="none" stroke="#d01430" stroke-width="5" stroke-linejoin="miter"/>
+      <!-- restraint lines from the anomaly to each wall -->
+      <path d="M100 98 L100 69 M100 98 L76 111 M100 98 L124 111" stroke="#ebe4e2" stroke-width="2"/>
+      <circle cx="100" cy="98" r="15" fill="#0b0808" stroke="#ebe4e2" stroke-width="2"/>
+      <circle cx="100" cy="98" r="6.5" fill="#d01430"/>
+      <!-- three clamps at the vertices -->
+      <path d="M44 62 h18 M44 62 v14 M156 62 h-18 M156 62 v14 M92 162 h16" stroke="#ebe4e2" stroke-width="3" fill="none"/>
+    </symbol>
+  </defs>
+</svg>
+
+<!-- ============ GATE ============ -->
+<div class="gate" id="gate" role="dialog" aria-modal="true" aria-labelledby="c-title">
+  <div class="doors" aria-hidden="true">
+    <div class="door left">
+      <span class="plate">Gate 00-A<span class="x"> · Load 40 t</span></span>
+      <span class="stencil">No<br>Entry</span>
+      <svg class="emblem"><use href="#emblem"/></svg>
+    </div>
+    <div class="door right">
+      <span class="plate">Seal intact</span>
+      <span class="stencil">Site<br>00</span>
+      <svg class="emblem"><use href="#emblem"/></svg>
+    </div>
+    <div class="beam"></div>
+  </div>
+
+  <div class="strip">
+    <div class="strip-inner">
+      <span class="lamp" aria-hidden="true"></span>
+      <span class="warn">통제 구역 · 승인되지 않은 출입 시 즉시 구금 및 기억 처리 대상</span>
+      <span class="meta"><span class="site">Site-00 · 정문</span><span id="clock">--:--:--</span></span>
+    </div>
+  </div>
+
+  <form class="console" id="console" autocomplete="off" novalidate>
+    <div class="c-head"><span>검문소 <b>CP-01</b></span><span id="c-state">대기 중</span></div>
+    <h2 class="c-title" id="c-title">신원 확인
+      <small>A.C.E. 본부 시설에 들어가려면 신원 확인을 거쳐야 합니다.</small>
+    </h2>
+
+    <div id="stage-idle" class="field">
+      <label for="codename">요원 식별명</label>
+      <input id="codename" name="codename" maxlength="24" placeholder="비워 두면 방문자로 등록" spellcheck="false">
+    </div>
+
+    <div id="stage-scan" hidden>
+      <ul class="log" id="log" aria-live="polite"></ul>
+      <div class="bar" style="margin-top:12px"><i id="bar"></i></div>
+    </div>
+
+    <div id="stage-ok" hidden>
+      <div class="granted">Access Granted</div>
+    </div>
+
+    <div class="actions" id="actions">
+      <button class="btn" id="verify" type="submit">신원 확인 시작</button>
+      <button class="btn ghost" id="skip" type="button">바로 입장</button>
+    </div>
+  </form>
+</div>
+
+<!-- ============ LOBBY ============ -->
+<main class="lobby" id="lobby" inert>
+  <div class="offbanner">
+    <div class="wrap">
+      <details>
+        <summary><span class="flag" aria-hidden="true"></span><span>A.C.E. 공식 내부망입니다.</span> <span class="how">공식 사이트 확인 방법</span></summary>
+        <div class="explain">
+          <div>
+            <svg viewBox="0 0 28 28" aria-hidden="true"><rect x="1" y="1" width="26" height="26" fill="none" stroke="#d01430" stroke-width="2"/><path d="M7 14h14M14 7v14" stroke="#ebe4e2" stroke-width="2"/></svg>
+            <p><b>공식 주소는 .ace.int로 끝납니다.</b><br>검문소 CP-01을 거치지 않은 경로로 접속했다면 즉시 창을 닫고 상황실에 보고하십시오.</p>
+          </div>
+          <div>
+            <svg viewBox="0 0 28 28" aria-hidden="true"><rect x="5" y="12" width="18" height="14" fill="#d01430"/><path d="M9 12V8a5 5 0 0 1 10 0v4" fill="none" stroke="#ebe4e2" stroke-width="2.5"/></svg>
+            <p><b>모든 세션은 기록됩니다.</b><br>열람한 문서와 체류 시간은 감사국에 자동 전송되며, 등급을 넘는 열람 시도는 경고 없이 차단됩니다.</p>
+          </div>
+        </div>
+      </details>
+      <div class="session">접속자 <b id="who">방문자</b> · 등급 <span class="cl" id="cl">CL-1</span></div>
+    </div>
+  </div>
+
+  <header class="masthead">
+    <div class="wrap">
+      <a class="identity" href="#lobby" id="home">
+        <svg aria-hidden="true"><use href="#emblem"/></svg>
+        <span><span class="nm">Anomaly Control and Evaluation Agency</span><span class="sub">A.C.E. · 이상현상 통제평가국</span></span>
+      </a>
+      <div class="utility">
+        <ul>
+          <li><a href="#" data-cl="2">기록 공개 청구</a></li>
+          <li><a href="#" data-cl="1">목격 신고</a></li>
+          <li><a href="#" data-cl="1">연락처</a></li>
+          <li><a href="#" data-cl="1">English</a></li>
+        </ul>
+        <form class="search" id="search" role="search">
+          <label for="q" class="sr" style="position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)">기록 검색</label>
+          <input id="q" type="search" placeholder="기록 번호 또는 키워드">
+          <button type="submit">검색</button>
+        </form>
+      </div>
+    </div>
+  </header>
+
+  <nav class="mainnav" id="mainnav" aria-label="주 메뉴">
+    <div class="wrap">
+      <button class="menu-btn" id="menu-btn" type="button" aria-expanded="false" aria-controls="menu">메뉴</button>
+      <ul id="menu">
+        <li><a href="#lobby" aria-current="page">홈</a></li>
+        <li><a href="#" data-cl="1">기관 소개</a></li>
+        <li><a href="#" data-cl="2">이상현상 기록</a></li>
+        <li><a href="#" data-cl="2">위협 분류</a></li>
+        <li><a href="#" data-cl="3">관할 시설</a></li>
+        <li><a href="#" data-cl="3">부서와 인원</a></li>
+        <li><a href="#" data-cl="4">사건 보고서</a></li>
+        <li><a href="#" data-cl="1">요원 모집</a></li>
+      </ul>
+    </div>
+  </nav>
+
+  <div class="threat" role="status">
+    <div class="wrap">
+      <span class="lbl">전 세계 통제 경보</span>
+      <span class="meter" aria-hidden="true"><i class="on"></i><i class="on"></i><i class="on"></i><i></i><i></i></span>
+      <span class="lvl">3단계 · 경계<span>2026.11.14 06:00 기준 · 북미, 북대서양</span></span>
+      <a href="#" data-cl="1">경보 체계 안내</a>
+    </div>
+  </div>
+
+  <section class="feature">
+    <div class="wrap">
+      <div>
+        <p class="kicker">국장 성명 · 2026.11.12</p>
+        <h1>보이지 않는 곳에서, 세계는 오늘도 통제되고 있습니다</h1>
+        <p class="lede">
+          A.C.E.는 어느 국가에도 소속되지 않은 비밀 독립기관입니다. 미국 본토와 세계 각지에서 발견되는 이상현상을
+          조사하고, 평가하고, 통제합니다. 기관의 존재는 <span class="redact">██████</span> 협약 서명국 정부 일부에만
+          알려져 있으며, 이 문서를 열람하는 순간부터 귀하의 기록 역시 기관의 관리 대상이 됩니다.
+        </p>
+        <p class="byline">국장 <span class="redact">████████</span> · 본부 Site-00</p>
+        <div class="cta">
+          <a class="primary" href="#" data-cl="1">기관 소개 보기</a>
+          <a href="#" data-cl="1">성명 전문</a>
+        </div>
+      </div>
+      <aside class="quick" aria-labelledby="quick-h">
+        <h2 id="quick-h">자주 찾는 업무</h2>
+        <ul>
+          <li><a href="#" data-cl="1">이상현상 목격 신고</a></li>
+          <li><a href="#" data-cl="1">기억 처리 이의 신청</a></li>
+          <li><a href="#" data-cl="1">현장 요원 채용 공고</a></li>
+          <li><a href="#" data-cl="2">기록 공개 심의 청구</a></li>
+          <li><a href="#" data-cl="3">협력 기관 포털</a></li>
+        </ul>
+      </aside>
+    </div>
+  </section>
+
+  <section class="sec mission" aria-labelledby="mission-h">
+    <div class="wrap">
+      <div class="sec-head">
+        <h2 id="mission-h">기관 임무</h2>
+        <p>모든 요원은 임관 시 세 가지 원칙에 서약합니다.</p>
+      </div>
+      <div class="verbs">
+        <div class="verb"><span class="la">Intellige</span><span class="ko">이해하라</span><span class="gl">통제는 이해에서 시작된다. 모든 이상현상은 먼저 관찰하고 기록한다.</span></div>
+        <div class="verb"><span class="la">Contine</span><span class="ko">억제하라</span><span class="gl">이해할 수 없는 것은 가두고, 퍼지지 않게 막는다.</span></div>
+        <div class="verb"><span class="la">Serva</span><span class="ko">보존하라</span><span class="gl">세계의 일상을 지키고, 이상현상 또한 사라지지 않게 보존한다.</span></div>
+      </div>
+    </div>
+  </section>
+
+  <section class="sec" aria-label="공지와 기록">
+    <div class="wrap cols">
+      <div>
+        <div class="sec-head"><h2>공지 및 보도자료</h2></div>
+        <ul class="news">
+          <li><time datetime="2026-11-14">2026.11.14</time><div><span class="tag alert">경보</span><a href="#" data-cl="1">Site-07 주변 항공 통제 구역 확대 안내</a></div></li>
+          <li><time datetime="2026-11-09">2026.11.09</time><div><span class="tag">보도</span><a href="#" data-cl="1">북대서양 해역 신호 이상, 평가 등급 하향 조정</a></div></li>
+          <li><time datetime="2026-10-28">2026.10.28</time><div><span class="tag fix">정정</span><a href="#" data-cl="2">ACE-ARC-0412 열람 등급 정정 (CL-2 → CL-3)</a></div></li>
+          <li><time datetime="2026-10-21">2026.10.21</time><div><span class="tag">공지</span><a href="#" data-cl="1">2027년 상반기 현장 대응 요원 모집 공고</a></div></li>
+          <li><time datetime="2026-10-03">2026.10.03</time><div><span class="tag">보도</span><a href="#" data-cl="2">감사국 연례 격리 실태 보고서 요약본 공개</a></div></li>
+        </ul>
+        <a class="more" href="#" data-cl="1">전체 공지 보기 →</a>
+      </div>
+      <div>
+        <div class="sec-head"><h2>기록 보관소</h2><p>열람 가능 1 / 6</p></div>
+        <ul class="files">
+          <li class="file"><a href="#" data-cl="1"><span class="code">ACE-ADM-001</span><b>기관 개요</b><span class="seal-tag open">CL-1 열람</span></a></li>
+          <li class="file"><a href="#" data-cl="2"><span class="code">ACE-ARC-000</span><b>이상현상 기록</b><span class="seal-tag">CL-2 봉인</span></a></li>
+          <li class="file"><a href="#" data-cl="2"><span class="code">ACE-STD-010</span><b>위협 분류 체계</b><span class="seal-tag">CL-2 봉인</span></a></li>
+          <li class="file"><a href="#" data-cl="3"><span class="code">ACE-FAC-100</span><b>관할 시설</b><span class="seal-tag">CL-3 봉인</span></a></li>
+          <li class="file"><a href="#" data-cl="3"><span class="code">ACE-PER-200</span><b>부서와 인원</b><span class="seal-tag">CL-3 봉인</span></a></li>
+          <li class="file"><a href="#" data-cl="4"><span class="code">ACE-INC-900</span><b>사건 보고서</b><span class="seal-tag">CL-4 봉인</span></a></li>
+        </ul>
+      </div>
+    </div>
+  </section>
+
+  <footer class="foot">
+    <div class="totop"><div class="wrap"><button type="button" id="totop">맨 위로</button></div></div>
+    <div class="wrap fcols">
+      <div><h3>기관</h3><ul><li><a href="#" data-cl="1">기관 소개</a></li><li><a href="#" data-cl="2">조직도</a></li><li><a href="#" data-cl="3">국장실</a></li><li><a href="#" data-cl="2">연혁</a></li></ul></div>
+      <div><h3>업무</h3><ul><li><a href="#" data-cl="2">이상현상 기록</a></li><li><a href="#" data-cl="2">위협 분류</a></li><li><a href="#" data-cl="3">관할 시설</a></li><li><a href="#" data-cl="4">사건 보고서</a></li></ul></div>
+      <div><h3>참여</h3><ul><li><a href="#" data-cl="1">목격 신고</a></li><li><a href="#" data-cl="1">요원 모집</a></li><li><a href="#" data-cl="2">기록 공개 청구</a></li></ul></div>
+      <div class="contact"><h3>본부 상황실</h3><p>24시간 운영</p><p>전화 <b><span class="redact">███</span>-<span class="redact">███</span>-0001</b></p><p>Site-00 · 위치 비공개</p></div>
+    </div>
+    <div class="agency">
+      <div class="wrap">
+        <div class="id"><svg aria-hidden="true"><use href="#emblem"/></svg><div>Anomaly Control and Evaluation Agency<small>INTELLIGE · CONTINE · SERVA</small></div></div>
+        <p>A.C.E.는 어떤 국가의 정부 기관도 아니며, 어떤 국가의 법률로도 해산되지 않습니다. 이 내부망의 모든 내용은 열람 등급에 따라 보호됩니다.</p>
+        <div class="agency-row">
+          <a href="#" data-cl="1">접근성</a><a href="#" data-cl="1">개인정보 처리방침</a><a href="#" data-cl="2">감사국</a><a href="#" data-cl="2">기록 공개 심의</a>
+          <button type="button" id="exit">정문으로 나가기</button>
+        </div>
+      </div>
+    </div>
+  </footer>
+</main>
+
+<div class="toast" id="toast" role="status" hidden><b id="toast-h">열람 권한 부족</b><span id="toast-t"></span></div>
+
+<script>
+(function () {
+  const $ = (id) => document.getElementById(id);
+  const gate = $('gate'), lobby = $('lobby'), form = $('console');
+  const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  let timers = [];
+
+  // live clock in the warning strip
+  const pad = (n) => String(n).padStart(2, '0');
+  function tick() {
+    const d = new Date();
+    $('clock').textContent = pad(d.getHours()) + ':' + pad(d.getMinutes()) + ':' + pad(d.getSeconds());
+  }
+  tick(); setInterval(tick, 1000);
+
+  function show(stage) {
+    ['idle', 'scan', 'ok'].forEach((s) => { $('stage-' + s).hidden = s !== stage; });
+  }
+
+  function setVisitor(name) {
+    const clean = name.trim().toUpperCase().slice(0, 24);
+    $('who').textContent = clean || '방문자';
+    $('cl').textContent = 'CL-1';
+  }
+
+  function openGate(instant) {
+    timers.forEach(clearTimeout); timers = [];
+    lobby.inert = false;
+    document.body.classList.remove('locked');
+    if (instant) {
+      gate.hidden = true;
+    } else {
+      gate.classList.add('unlocking');
+      timers.push(setTimeout(() => { gate.classList.remove('unlocking'); gate.classList.add('opened'); }, reduced ? 50 : 750));
+      timers.push(setTimeout(() => { gate.hidden = true; }, reduced ? 400 : 2600));
+    }
+    if (location.hash !== '#lobby') { try { history.replaceState(null, '', '#lobby'); } catch (e) { location.hash = 'lobby'; } }
+  }
+
+  function closeGate() {
+    timers.forEach(clearTimeout); timers = [];
+    gate.hidden = false;
+    gate.classList.remove('opened', 'unlocking');
+    lobby.inert = true;
+    document.body.classList.add('locked');
+    window.scrollTo(0, 0);
+    show('idle');
+    $('actions').hidden = false;
+    $('verify').disabled = false;
+    $('c-state').textContent = '대기 중';
+    $('log').textContent = '';
+    $('bar').style.width = '0';
+    try { history.replaceState(null, '', location.pathname + location.search); } catch (e) { location.hash = ''; }
+    $('codename').focus();
+  }
+
+  const checks = [
+    ['출입증 판독', '완료'],
+    ['생체 서명 대조', '일치'],
+    ['인지 오염 검사', '음성'],
+    ['기억 처리 대상 조회', '해당 없음'],
+    ['반입 물품 스캔', '이상 없음'],
+  ];
+
+  form.addEventListener('submit', (e) => {
+    e.preventDefault();
+    const name = $('codename').value;
+    setVisitor(name);
+    $('verify').disabled = true;
+    $('skip').hidden = true;
+    $('c-state').textContent = '확인 중';
+    show('scan');
+    const log = $('log');
+    log.textContent = '';
+    const step = reduced ? 120 : 520;
+
+    checks.forEach(([label, result], i) => {
+      timers.push(setTimeout(() => {
+        const li = document.createElement('li');
+        li.className = 'pass';
+        const a = document.createElement('span'); a.textContent = '> ' + label;
+        const b = document.createElement('span'); b.textContent = result;
+        li.append(a, b); log.append(li);
+        $('bar').style.width = ((i + 1) / checks.length * 100) + '%';
+      }, step * (i + 1)));
+    });
+
+    timers.push(setTimeout(() => {
+      const li = document.createElement('li');
+      li.className = 'grant';
+      const who = name.trim() ? name.trim().toUpperCase() : '방문자';
+      const a = document.createElement('span'); a.textContent = '> 출입 등급 부여: ' + who;
+      const b = document.createElement('span'); b.textContent = 'CL-1';
+      li.append(a, b); log.append(li);
+    }, step * (checks.length + 1)));
+
+    timers.push(setTimeout(() => {
+      show('ok');
+      $('actions').hidden = true;
+      $('c-state').textContent = '승인';
+    }, step * (checks.length + 2.4)));
+
+    timers.push(setTimeout(() => openGate(false), step * (checks.length + 2.4) + (reduced ? 200 : 900)));
+  });
+
+  $('skip').addEventListener('click', () => { setVisitor(''); openGate(false); });
+  $('exit').addEventListener('click', () => { $('skip').hidden = false; closeGate(); });
+
+  // lobby: sealed links, search, mobile menu
+  let toastTimer;
+  function toast(head, text) {
+    $('toast-h').textContent = head; $('toast-t').textContent = text;
+    $('toast').hidden = false; clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => { $('toast').hidden = true; }, 3200);
+  }
+  lobby.addEventListener('click', (e) => {
+    const a = e.target.closest('a[data-cl]');
+    if (!a) return;
+    e.preventDefault();
+    const need = Number(a.dataset.cl);
+    if (need <= 1) toast('문서 준비 중', '“' + a.textContent.trim() + '” 문서는 아직 공개되지 않았습니다.');
+    else toast('열람 권한 부족', '이 문서는 CL-' + need + ' 이상만 열람할 수 있습니다. 현재 등급은 CL-1입니다.');
+  });
+  $('home').addEventListener('click', (e) => { e.preventDefault(); window.scrollTo({ top: 0, behavior: reduced ? 'auto' : 'smooth' }); });
+  $('search').addEventListener('submit', (e) => {
+    e.preventDefault();
+    const q = $('q').value.trim();
+    toast('검색 제한', q ? '“' + q + '”에 대한 결과를 보려면 CL-2 이상이 필요합니다.' : '기록 번호나 키워드를 입력하세요.');
+  });
+  $('menu-btn').addEventListener('click', () => {
+    const open = $('mainnav').classList.toggle('open');
+    $('menu-btn').setAttribute('aria-expanded', String(open));
+  });
+  $('totop').addEventListener('click', () => window.scrollTo({ top: 0, behavior: reduced ? 'auto' : 'smooth' }));
+
+  // a link to #lobby skips the gate
+  if (location.hash === '#lobby') { setVisitor(''); openGate(true); }
+  else { document.body.classList.add('locked'); }
+})();
+</script>
+</body>
+</html>
