@@ -9,341 +9,550 @@
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Big+Shoulders+Stencil+Display:wght@700;900&family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans+KR:wght@400;500;700&family=Noto+Serif+KR:wght@700&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans+KR:wght@400;500;700&family=Noto+Serif+KR:wght@600;700&family=Public+Sans:wght@400;600;700;800&family=Source+Serif+4:opsz,wght@8..60,600;8..60,700&display=swap">
 <style>
-/* Layout: a fixed blast-door overlay (warning strip on top, checkpoint console at the bottom)
-   that splits open onto a scrolling lobby. Single deliberate dark look: black steel and signal red. */
+/* Layout: frosted-glass sliding doors (lintel with sensor on top, reception card at the bottom)
+   over a quiet public-agency portal, which shows through the glass and steps forward when the doors part.
+   Single deliberate dark look: near-black, ink white, one signal red. */
 :root {
-  --void: #080606;
-  --steel: #171213;
-  --steel-hi: #241c1d;
-  --line: #3b2b2d;
+  --void: #0b0909;
+  --surface: #141011;
+  --surface-2: #1b1617;
+  --line: #2b2223;
+  --ink: #ece6e4;
+  --muted: #9d9190;
   --red: #d01430;
-  --red-dim: #5c0b16;
-  --bone: #ebe4e2;
-  --ash: #9a8b8a;
-  --ok: #e8b04a;
+  --red-soft: rgba(208, 20, 48, .14);
 
-  --f-stencil: "Big Shoulders Stencil Display", "Saira Stencil One", Impact, "Arial Narrow", sans-serif;
   --f-body: "IBM Plex Sans KR", "Apple SD Gothic Neo", "Malgun Gothic", system-ui, sans-serif;
-  --f-mono: "IBM Plex Mono", ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace;
+  --f-serif: "Source Serif 4", "Noto Serif KR", Georgia, serif;
+  --f-us: "Public Sans", "IBM Plex Sans KR", "Apple SD Gothic Neo", "Malgun Gothic", system-ui, sans-serif;
+  --f-mono: "IBM Plex Mono", ui-monospace, Menlo, Consolas, monospace;
 
-  --gutter-l: max(16px, env(safe-area-inset-left, 0px));
-  --gutter-r: max(16px, env(safe-area-inset-right, 0px));
+  --gl: max(16px, env(safe-area-inset-left, 0px));
+  --gr: max(16px, env(safe-area-inset-right, 0px));
+  --ease-door: cubic-bezier(.65, .02, .2, 1);
   color-scheme: dark;
 }
 * { box-sizing: border-box; }
-html, body { background: var(--void); color: var(--bone); }
-body { font-family: var(--f-body); font-size: 15px; line-height: 1.65; }
+html, body { background: var(--void); color: var(--ink); }
+body { font-family: var(--f-body); font-size: 15px; line-height: 1.65; word-break: keep-all; overflow-wrap: anywhere; }
 body.locked { overflow: hidden; }
-::selection { background: var(--red); color: var(--bone); }
+::selection { background: var(--red); color: #fff; }
 :focus-visible { outline: 2px solid var(--red); outline-offset: 3px; }
+.redact { background: var(--ink); color: transparent; border-radius: 1px; user-select: none; padding: 0 .1em; }
+.sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 
-.redact { background: var(--bone); color: transparent; border-radius: 1px; user-select: none; padding: 0 .1em; }
-.mono { font-family: var(--f-mono); }
+/* ================= GATE: glass automatic doors ================= */
+.gate { position: fixed; inset: 0; z-index: 50; --lintel: calc(48px + env(safe-area-inset-top, 0px)); }
+.lintel {
+  position: absolute; top: 0; left: 0; right: 0; height: var(--lintel); z-index: 3;
+  padding-top: env(safe-area-inset-top, 0px); padding-left: var(--gl); padding-right: var(--gr);
+  background: #070606; border-bottom: 1px solid rgba(255,255,255,.07);
+  display: flex; align-items: center; justify-content: space-between; gap: 16px;
+  font-size: 12.5px; color: var(--muted);
+  transition: opacity .8s ease;
+}
+.lintel .clock { font-family: var(--f-mono); font-variant-numeric: tabular-nums; }
+.sensor {
+  position: absolute; left: 50%; bottom: 10px; transform: translateX(-50%);
+  width: 34px; height: 5px; border-radius: 3px; background: var(--red);
+  box-shadow: 0 0 12px 2px rgba(208,20,48,.55); animation: breathe 3.2s ease-in-out infinite;
+  transition: background .4s, box-shadow .4s;
+}
+.gate.granted .sensor { background: #f4eeec; box-shadow: 0 0 14px 3px rgba(255,255,255,.45); animation: none; }
+@keyframes breathe { 50% { opacity: .45; } }
 
-/* ---------- GATE OVERLAY ---------- */
-.gate { position: fixed; inset: 0; z-index: 50; overflow: hidden; background: #000; }
-.gate.opened { pointer-events: none; }
-
-.doors { position: absolute; inset: 0; }
+.doors { position: absolute; top: var(--lintel); left: 0; right: 0; bottom: 0; overflow: hidden; --em: min(44vw, 34vh, 290px); }
 .door {
   position: absolute; top: 0; bottom: 0; width: 50%; overflow: hidden;
-  background:
-    repeating-linear-gradient(180deg, transparent 0 calc(25% - 1px), rgba(0,0,0,.55) calc(25% - 1px) 25%),
-    linear-gradient(180deg, var(--steel-hi), var(--steel) 40%, #0e0a0b);
-  transition: transform 1.7s cubic-bezier(.7,0,.2,1);
+  background: linear-gradient(180deg, rgba(34,26,28,.42), rgba(14,10,11,.58));
+  -webkit-backdrop-filter: blur(16px) saturate(115%); backdrop-filter: blur(16px) saturate(115%);
+  transition: transform 1.6s var(--ease-door);
 }
-.door.left  { left: 0;  border-right: 1px solid #000; }
-.door.right { right: 0; border-left: 1px solid #000; }
-.door::after { /* hazard band at the seam */
-  content: ""; position: absolute; top: 0; bottom: 0; width: 22px;
-  background: repeating-linear-gradient(-45deg, var(--red) 0 12px, #0b0808 12px 24px);
-  opacity: .9;
+@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+  .door { background: rgba(20,15,16,.94); }
 }
-.door.left::after  { right: 0; }
-.door.right::after { left: 0; background: repeating-linear-gradient(45deg, var(--red) 0 12px, #0b0808 12px 24px); }
-
+.door.left { left: 0; box-shadow: inset -2px 0 0 rgba(255,255,255,.16); }
+.door.right { right: 0; box-shadow: inset 2px 0 0 rgba(255,255,255,.16); }
+.door::before { /* glass sheen */
+  content: ""; position: absolute; inset: 0; pointer-events: none;
+  background: linear-gradient(110deg, transparent 20%, rgba(255,255,255,.05) 38%, transparent 46%, transparent 70%, rgba(255,255,255,.03) 78%, transparent 84%);
+}
+.band { /* frosted privacy band at eye level */
+  position: absolute; left: 0; right: 0; top: 34%; height: calc(var(--em) + 56px); transform: translateY(-50%);
+  background: rgba(236,226,224,.075); border-block: 1px solid rgba(255,255,255,.10);
+}
 .door .emblem {
-  position: absolute; top: calc(50% - 125px); width: min(58vw, 40vh, 330px); height: auto; aspect-ratio: 1;
-  max-width: none; z-index: 2; filter: drop-shadow(0 0 18px rgba(208,20,48,.25));
+  position: absolute; top: 34%; width: var(--em); height: var(--em); max-width: none;
+  --em-bg: transparent; --em-red: rgba(240,230,228,.55); --em-ink: rgba(240,230,228,.8);
 }
-.door.left  .emblem { left: 100%; transform: translate(-50%, -50%); }
-.door.right .emblem { left: 0;    transform: translate(-50%, -50%); }
-
-.door .stencil {
-  position: absolute; font-family: var(--f-stencil); font-weight: 900; color: var(--red-dim);
-  letter-spacing: .04em; line-height: .85; text-transform: uppercase; user-select: none;
+.door.left .emblem { left: 100%; transform: translate(-50%, -50%); }
+.door.right .emblem { left: 0; transform: translate(-50%, -50%); }
+.etch {
+  position: absolute; top: 34%; transform: translateY(-50%);
+  font-size: 12px; letter-spacing: .32em; text-transform: uppercase; color: rgba(240,230,228,.55); line-height: 1.8;
 }
-.door.left .stencil  { left: var(--gutter-l); bottom: 30%; font-size: clamp(40px, 9vw, 120px); }
-.door.right .stencil { right: calc(var(--gutter-r) + 10px); bottom: 30%; font-size: clamp(40px, 9vw, 120px); text-align: right; }
-.door .plate {
-  position: absolute; font-family: var(--f-mono); font-size: 11px; letter-spacing: .12em; color: var(--ash);
-  text-transform: uppercase; border: 1px solid var(--line); padding: 4px 8px; background: rgba(0,0,0,.35); white-space: nowrap;
+.door.left .etch { left: calc(var(--gl) + 8px); }
+.door.right .etch { right: calc(var(--gr) + 8px); text-align: right; }
+.etch b { display: block; font-family: var(--f-serif); font-weight: 600; font-size: 26px; letter-spacing: .2em; color: rgba(240,230,228,.75); }
+.notice {
+  position: absolute; top: 7%; font-size: 11px; letter-spacing: .14em; color: rgba(240,230,228,.38); white-space: nowrap;
 }
-.door.left .plate  { left: var(--gutter-l); top: calc(64px + env(safe-area-inset-top, 0px)); }
-.door.right .plate { right: calc(var(--gutter-r) + 10px); top: calc(64px + env(safe-area-inset-top, 0px)); }
+.door.left .notice { right: 28px; }
+.door.right .notice { left: 28px; }
 
-.beam {
-  position: absolute; top: 0; bottom: 0; left: 50%; width: 2px; transform: translateX(-50%);
-  background: var(--red); box-shadow: 0 0 24px 6px rgba(208,20,48,.55); opacity: 0;
-  transition: opacity .3s, width 1.7s cubic-bezier(.7,0,.2,1);
+.gate.open .door.left { transform: translateX(-100%); }
+.gate.open .door.right { transform: translateX(100%); }
+.gate.open .lintel, .gate.open .card { opacity: 0; }
+.gate.open { pointer-events: none; }
+
+/* reception card */
+.card {
+  position: absolute; z-index: 4; left: 50%; transform: translateX(-50%);
+  bottom: calc(28px + env(safe-area-inset-bottom, 0px));
+  width: min(400px, calc(100% - 32px - env(safe-area-inset-left, 0px) - env(safe-area-inset-right, 0px)));
+  padding: 22px; border-radius: 16px;
+  background: rgba(12,9,10,.74); border: 1px solid rgba(255,255,255,.10);
+  -webkit-backdrop-filter: blur(20px); backdrop-filter: blur(20px);
+  box-shadow: 0 20px 50px rgba(0,0,0,.45);
+  display: grid; gap: 14px; transition: opacity .6s ease;
 }
-
-.gate.unlocking .door.left  { animation: jolt-l .35s steps(2) 2; }
-.gate.unlocking .door.right { animation: jolt-r .35s steps(2) 2; }
-.gate.unlocking .beam { opacity: 1; }
-@keyframes jolt-l { 50% { transform: translateX(-3px); } }
-@keyframes jolt-r { 50% { transform: translateX(3px); } }
-.gate.opened .door.left  { transform: translateX(-101%); }
-.gate.opened .door.right { transform: translateX(101%); }
-.gate.opened .beam { opacity: 0; width: 100%; transition: opacity 1.2s .5s, width 1.7s cubic-bezier(.7,0,.2,1); }
-
-/* warning strip */
-.strip {
-  position: absolute; top: 0; left: 0; right: 0; z-index: 3;
-  padding-top: env(safe-area-inset-top, 0px);
-  padding-left: var(--gutter-l); padding-right: var(--gutter-r);
-  background: rgba(8,6,6,.92); border-bottom: 1px solid var(--red-dim);
-  font-family: var(--f-mono); font-size: 11.5px; letter-spacing: .08em; text-transform: uppercase;
-  transition: transform .6s ease;
+.card .where { display: flex; align-items: center; gap: 8px; font-size: 12px; color: var(--muted); }
+.card .where i { width: 6px; height: 6px; border-radius: 50%; background: var(--red); }
+.card h2 { margin: 0; font-size: 20px; letter-spacing: -.01em; }
+.card p { margin: 0; color: var(--muted); font-size: 13.5px; }
+.card label { font-size: 12.5px; color: var(--muted); display: block; margin-bottom: 6px; }
+.card input {
+  width: 100%; font: 500 16px var(--f-body); color: var(--ink); background: rgba(0,0,0,.4);
+  border: 1px solid rgba(255,255,255,.12); border-radius: 10px; padding: 11px 13px; text-transform: uppercase;
 }
-.strip-inner { display: flex; align-items: center; gap: 14px; min-height: 44px; }
-.lamp { width: 10px; height: 10px; border-radius: 50%; background: var(--red); flex: none; box-shadow: 0 0 10px var(--red); animation: lamp 1.4s ease-in-out infinite; }
-@keyframes lamp { 50% { opacity: .25; box-shadow: none; } }
-.strip .warn { color: var(--bone); flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.strip .meta { color: var(--ash); flex: none; display: flex; gap: 14px; font-variant-numeric: tabular-nums; }
-.gate.opened .strip { transform: translateY(-120%); opacity: 0; }
-.gate.opened .console { opacity: 0; }
-
-/* checkpoint console */
-.console {
-  position: absolute; z-index: 3; left: 50%; transform: translateX(-50%);
-  bottom: calc(20px + env(safe-area-inset-bottom, 0px));
-  width: min(560px, calc(100% - 32px - env(safe-area-inset-left, 0px) - env(safe-area-inset-right, 0px)));
-  background: rgba(10,7,8,.94); border: 1px solid var(--line); border-top: 2px solid var(--red);
-  padding: 18px 20px 20px; display: grid; gap: 14px;
-  transition: opacity .5s ease, transform .6s ease;
-  backdrop-filter: blur(4px);
-}
-.gate.opened .console { transform: translate(-50%, 40px); }
-.c-head { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; font-family: var(--f-mono); font-size: 11px; letter-spacing: .14em; text-transform: uppercase; color: var(--ash); }
-.c-head b { color: var(--red); font-weight: 500; }
-.c-title { font-size: 19px; font-weight: 700; margin: 0; letter-spacing: -.01em; text-wrap: balance; }
-.c-title small { display: block; font-size: 13px; font-weight: 400; color: var(--ash); margin-top: 2px; letter-spacing: 0; }
-
-.field { display: grid; gap: 6px; }
-.field label { font-family: var(--f-mono); font-size: 11px; letter-spacing: .14em; text-transform: uppercase; color: var(--ash); }
-.field input {
-  font: 500 16px var(--f-mono); color: var(--bone); background: #000; border: 1px solid var(--line);
-  padding: 11px 12px; letter-spacing: .06em; text-transform: uppercase; width: 100%;
-}
-.field input::placeholder { color: #5d5050; }
-.field input:focus { border-color: var(--red); outline: none; }
-
-.actions { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
+.card input::placeholder { color: #6a5f5e; text-transform: none; }
+.card input:focus { outline: none; border-color: var(--red); }
+.row { display: flex; gap: 8px; flex-wrap: wrap; }
 .btn {
-  font: 700 14px var(--f-body); letter-spacing: .04em; cursor: pointer;
-  background: var(--red); color: #fff; border: 0; padding: 12px 20px; flex: 1 1 auto;
-  clip-path: polygon(0 0, calc(100% - 10px) 0, 100% 10px, 100% 100%, 10px 100%, 0 calc(100% - 10px));
-  transition: background .15s;
+  flex: 1 1 auto; font: 700 14.5px var(--f-body); border-radius: 10px; padding: 12px 18px; cursor: pointer;
+  background: var(--red); color: #fff; border: 1px solid var(--red); transition: background .15s, border-color .15s, color .15s;
 }
-.btn:hover { background: #ee2141; }
-.btn:disabled { background: var(--red-dim); color: var(--ash); cursor: progress; }
-.btn.ghost { background: transparent; color: var(--ash); border: 1px solid var(--line); clip-path: none; flex: 0 1 auto; }
-.btn.ghost:hover { color: var(--bone); border-color: var(--ash); }
+.btn:hover { background: #e3203d; }
+.btn.ghost { background: transparent; color: var(--ink); border-color: rgba(255,255,255,.16); flex: 0 1 auto; }
+.btn.ghost:hover { border-color: rgba(255,255,255,.4); }
 
-.log { font-family: var(--f-mono); font-size: 12.5px; line-height: 1.7; margin: 0; padding: 0; list-style: none; color: var(--ash); min-height: 0; }
-.log li { display: flex; justify-content: space-between; gap: 12px; }
-.log li span:last-child { color: var(--bone); flex: none; }
-.log li.pass span:last-child { color: var(--ok); }
-.log li.grant { color: var(--red); font-weight: 500; }
-.bar { height: 3px; background: var(--line); overflow: hidden; }
-.bar i { display: block; height: 100%; width: 0; background: var(--red); transition: width .4s linear; }
+.steps { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; }
+.steps li { display: flex; align-items: center; gap: 10px; font-size: 14px; color: var(--muted); transition: color .3s; }
+.steps li::before {
+  content: ""; width: 18px; height: 18px; border-radius: 50%; flex: none;
+  border: 2px solid rgba(255,255,255,.18); border-top-color: var(--red); animation: spin .8s linear infinite;
+}
+.steps li.wait::before { animation: none; border-color: rgba(255,255,255,.12); }
+.steps li.done { color: var(--ink); }
+.steps li.done::before {
+  animation: none; border-color: var(--red); background: var(--red)
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M4 8.5l2.5 2.5L12 5.5' fill='none' stroke='white' stroke-width='2'/%3E%3C/svg%3E") center/12px no-repeat;
+}
+@keyframes spin { to { transform: rotate(360deg); } }
+.welcome { font-size: 18px; font-weight: 700; }
+.welcome small { display: block; font-size: 13px; font-weight: 400; color: var(--muted); }
 
-.granted { font-family: var(--f-stencil); font-weight: 900; font-size: 44px; line-height: 1; color: var(--red); letter-spacing: .03em; text-transform: uppercase; }
+/* lobby sits behind the glass and steps forward when the doors part */
+.lobby { transition: transform 1.6s var(--ease-door), filter 1.6s var(--ease-door); transform-origin: 50% 20vh; }
+.lobby.behind { transform: scale(.965); filter: brightness(.7); }
+.lobby.notrans { transition: none; }
 
-/* ---------- LOBBY: government-portal layout ---------- */
-.lobby { --f-serif: "Noto Serif KR", "Source Serif 4", Georgia, "Times New Roman", serif; background: var(--void); word-break: keep-all; overflow-wrap: anywhere; }
-.wrap { max-width: 1120px; margin: 0 auto; padding-left: var(--gutter-l); padding-right: var(--gutter-r); }
-.lobby a { color: var(--bone); text-decoration-color: var(--red); text-underline-offset: 3px; }
-.lobby a:hover { color: #fff; text-decoration-color: #fff; }
+/* ================= LOBBY: US federal agency layout ================= */
+.wrap { max-width: 1120px; margin: 0 auto; padding-left: var(--gl); padding-right: var(--gr); }
+.lobby { font-family: var(--f-us); }
+.lobby a { color: var(--ink); text-decoration: none; }
+.lobby a:hover { text-decoration: underline; text-decoration-color: var(--red); text-underline-offset: 3px; }
+.eyebrow { margin: 0 0 10px; font-family: var(--f-mono); font-size: 12px; letter-spacing: .18em; text-transform: uppercase; color: var(--red); }
 
-/* official-site banner */
-.offbanner { background: #000; font-size: 12.5px; color: var(--ash); border-bottom: 1px solid #1d1516; }
-.offbanner .wrap { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 6px 20px; padding-block: 6px; }
-.offbanner details { min-width: 0; }
-.offbanner summary { cursor: pointer; list-style: none; display: inline-flex; align-items: center; gap: 8px; }
-.offbanner summary::-webkit-details-marker { display: none; }
-.offbanner summary .how { color: var(--bone); text-decoration: underline; text-decoration-color: var(--red); text-underline-offset: 3px; }
-.offbanner summary .how::after { content: " ▾"; font-size: 10px; }
-.offbanner details[open] summary .how::after { content: " ▴"; }
-.flag { width: 16px; height: 11px; flex: none; background: linear-gradient(180deg, var(--red) 0 33%, #000 33% 66%, var(--red) 66%); outline: 1px solid var(--line); }
-.offbanner .explain { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 260px), 1fr)); gap: 12px 28px; padding: 14px 0 8px; }
-.offbanner .explain div { display: flex; gap: 10px; align-items: flex-start; }
-.offbanner .explain svg { flex: none; width: 28px; height: 28px; }
-.offbanner .explain p { margin: 0; line-height: 1.55; }
-.offbanner .explain b { color: var(--bone); }
-.session { font-family: var(--f-mono); font-size: 11.5px; letter-spacing: .08em; text-transform: uppercase; }
-.session b { color: var(--bone); font-weight: 500; }
-.session .cl { color: var(--red); }
+.skip { position: absolute; left: 16px; top: -60px; z-index: 30; background: var(--red); color: #fff !important; padding: 8px 14px; }
+.skip:focus { top: 8px; }
 
-/* masthead */
-.masthead { background: linear-gradient(180deg, #1a1314, #110c0d); border-bottom: 4px solid var(--red); }
-.masthead .wrap { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 18px 32px; padding-block: 22px; }
-.identity { display: flex; align-items: center; gap: 16px; min-width: 0; text-decoration: none; }
-.identity svg { width: 72px; height: 72px; flex: none; }
-.identity .nm { font-family: var(--f-serif); font-weight: 700; font-size: clamp(19px, 2.4vw, 26px); line-height: 1.2; color: var(--bone); text-wrap: balance; }
-.identity .sub { display: block; font-family: var(--f-mono); font-size: 11.5px; letter-spacing: .14em; color: var(--ash); margin-top: 4px; text-transform: uppercase; }
-.utility { display: grid; gap: 10px; justify-items: end; }
-.utility ul { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 4px 18px; font-size: 13px; }
-.search { display: flex; width: min(320px, 100%); }
-.search input { flex: 1; min-width: 0; font: 15px var(--f-body); background: #000; color: var(--bone); border: 1px solid var(--line); border-right: 0; padding: 8px 10px; }
+.banner { background: #000; font-size: 12.5px; color: var(--muted); }
+.banner .wrap { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 4px 20px; padding-block: 6px; }
+.banner summary { cursor: pointer; list-style: none; display: inline-flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.banner summary::-webkit-details-marker { display: none; }
+.banner summary svg { width: 16px; height: 16px; flex: none; }
+.banner summary u { color: #c9c0be; text-decoration-color: var(--red); text-underline-offset: 3px; }
+.banner summary u::after { content: " ▾"; font-size: 10px; }
+.banner details[open] summary u::after { content: " ▴"; }
+.banner .explain { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 300px), 1fr)); gap: 12px 32px; padding: 14px 0 10px; max-width: 820px; }
+.banner .explain div { display: flex; gap: 12px; align-items: flex-start; }
+.banner .explain svg { width: 34px; height: 34px; flex: none; }
+.banner .explain p { margin: 0; line-height: 1.55; }
+.banner .explain b { display: block; color: var(--ink); }
+.session { font-family: var(--f-mono); font-size: 11.5px; }
+.session b { color: var(--ink); font-weight: 500; }
+.session em { color: var(--red); font-style: normal; }
+
+.header { background: #0f0b0c; }
+.header .wrap { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 16px 28px; padding-block: 20px; }
+.identity { display: flex; align-items: center; gap: 14px; min-width: 0; }
+.identity svg { width: 60px; height: 60px; flex: none; }
+.identity .nm { display: block; font-family: var(--f-serif); font-weight: 700; font-size: clamp(18px, 2.3vw, 24px); line-height: 1.2; }
+.identity .sub { display: block; font-size: 13px; color: var(--muted); margin-top: 2px; }
+.util { display: grid; gap: 10px; justify-items: end; }
+.util ul { list-style: none; margin: 0; padding: 0; display: flex; gap: 18px; font-size: 13.5px; }
+.util ul a { color: var(--muted); }
+.search { display: flex; width: min(300px, 100%); }
+.search input { flex: 1; min-width: 0; font: 15px var(--f-us); color: var(--ink); background: #000; border: 1px solid var(--line); border-right: 0; padding: 8px 10px; }
 .search input:focus { outline: none; border-color: var(--red); }
-.search button { font: 700 13px var(--f-body); background: var(--red); color: #fff; border: 0; padding: 0 16px; cursor: pointer; }
-.search button:hover { background: #ee2141; }
+.search button { font: 700 14px var(--f-us); background: var(--red); color: #fff; border: 0; padding: 0 16px; cursor: pointer; }
+.menu-btn { display: none; font: 700 14px var(--f-us); color: var(--ink); background: none; border: 1px solid var(--line); padding: 8px 14px; cursor: pointer; }
 
-/* primary nav */
-.mainnav { background: #0d0909; border-bottom: 1px solid var(--line); position: sticky; top: env(safe-area-inset-top, 0px); z-index: 20; }
-.mainnav .wrap { display: flex; align-items: stretch; }
-.mainnav ul { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; }
-.mainnav a { display: block; padding: 14px 16px 12px; font-weight: 700; font-size: 14.5px; text-decoration: none; border-bottom: 3px solid transparent; }
-.mainnav li:first-child a { padding-left: 0; }
-.mainnav a:hover, .mainnav a[aria-current] { border-bottom-color: var(--red); }
-.menu-btn { display: none; font: 700 14px var(--f-body); color: var(--bone); background: none; border: 1px solid var(--line); padding: 8px 14px; margin-block: 8px; cursor: pointer; }
+.nav { background: var(--surface); border-top: 1px solid var(--line); border-bottom: 3px solid var(--red); position: sticky; top: env(safe-area-inset-top, 0px); z-index: 20; }
+.nav ul { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; }
+.nav a { display: block; padding: 15px 18px 13px; font-weight: 700; font-size: 15.5px; }
+.nav li:first-child a { padding-left: 0; }
+.nav a:hover { text-decoration: none; color: #fff; background: var(--surface-2); }
 
-/* threat-level band */
-.threat { background: linear-gradient(90deg, var(--red-dim), #1b0b0e 70%); border-bottom: 1px solid var(--red-dim); }
-.threat .wrap { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 22px; padding-block: 12px; }
-.threat .lbl { font-family: var(--f-mono); font-size: 11.5px; letter-spacing: .14em; text-transform: uppercase; color: #f0c9cf; }
-.meter { display: flex; gap: 3px; }
-.meter i { width: 26px; height: 10px; background: rgba(255,255,255,.12); }
-.meter i.on { background: var(--red); box-shadow: 0 0 8px rgba(208,20,48,.6); }
-.threat .lvl { font-weight: 700; }
-.threat .lvl span { color: var(--ash); font-weight: 400; margin-left: 6px; font-size: 13px; }
-.threat a { margin-left: auto; font-size: 13px; }
+.threat { background: var(--red-soft); border-bottom: 1px solid rgba(208,20,48,.25); font-size: 13.5px; }
+.threat .wrap { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 14px; padding-block: 10px; }
+.dots { display: inline-flex; gap: 3px; }
+.dots i { width: 8px; height: 8px; border-radius: 50%; background: rgba(255,255,255,.18); }
+.dots i.on { background: var(--red); }
+.threat strong { font-weight: 800; letter-spacing: .02em; }
+.threat .meta { color: var(--muted); }
+.threat a { margin-left: auto; text-decoration: underline !important; text-decoration-color: var(--red) !important; text-underline-offset: 3px; }
 
-/* feature */
-.feature .wrap { display: grid; grid-template-columns: minmax(0, 1.7fr) minmax(0, 1fr); gap: 40px; padding-block: 48px; }
-.kicker { font-family: var(--f-mono); font-size: 12px; letter-spacing: .14em; text-transform: uppercase; color: var(--red); margin: 0 0 12px; }
-.feature h1 { font-family: var(--f-serif); font-weight: 700; font-size: clamp(28px, 4.2vw, 44px); line-height: 1.25; margin: 0; letter-spacing: -.01em; text-wrap: balance; }
-.feature .lede { max-width: 62ch; color: #d3cac8; margin: 18px 0 0; font-size: 16px; }
-.byline { margin: 18px 0 0; font-size: 13px; color: var(--ash); }
-.cta { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 24px; }
-.cta a { font-weight: 700; font-size: 14px; padding: 11px 18px; text-decoration: none; border: 1px solid var(--line); }
+.hero { position: relative; overflow: hidden; border-bottom: 1px solid var(--line);
+  background: radial-gradient(ellipse at 78% 45%, rgba(208,20,48,.22), transparent 55%), linear-gradient(180deg, #130d0e, var(--void)); }
+.hero .mark { position: absolute; right: -90px; top: 50%; transform: translateY(-50%); width: 560px; height: 560px; opacity: .13;
+  --em-bg: transparent; --em-red: #ece6e4; --em-ink: #ece6e4; pointer-events: none; }
+.hero .wrap { position: relative; padding-block: 72px 64px; }
+.hero h1 { margin: 0; font-family: var(--f-serif); font-weight: 700; font-size: clamp(32px, 5.4vw, 56px); line-height: 1.18; letter-spacing: -.01em; max-width: 14em; text-wrap: balance; }
+.hero .lede { margin: 18px 0 0; max-width: 56ch; color: #cfc6c4; font-size: 17px; }
+.cta { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 28px; }
+.cta a { font-weight: 700; font-size: 15px; padding: 12px 22px; border: 2px solid var(--ink); }
 .cta a.primary { background: var(--red); border-color: var(--red); color: #fff; }
-.cta a.primary:hover { background: #ee2141; }
-.cta a:not(.primary):hover { border-color: var(--bone); }
+.cta a:hover { text-decoration: none; background: var(--ink); color: var(--void); border-color: var(--ink); }
 
-.quick { background: var(--steel); border-top: 3px solid var(--red); align-self: start; }
-.quick h2 { font-size: 15px; margin: 0; padding: 14px 18px; border-bottom: 1px solid var(--line); }
-.quick ul { list-style: none; margin: 0; padding: 0; }
-.quick a { display: flex; justify-content: space-between; gap: 12px; padding: 13px 18px; border-bottom: 1px solid var(--line); text-decoration: none; font-size: 14.5px; }
-.quick li:last-child a { border-bottom: 0; }
-.quick a::after { content: "→"; color: var(--red); }
-.quick a:hover { background: var(--steel-hi); }
+.tasks { background: var(--surface); border-bottom: 1px solid var(--line); }
+.tasks ul { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); }
+.tasks a { display: block; height: 100%; padding: 18px 16px 18px 0; border-right: 1px solid var(--line); }
+.tasks li + li a { padding-left: 16px; }
+.tasks li:last-child a { border-right: 0; }
+.tasks b { display: block; font-size: 15px; }
+.tasks b::after { content: " →"; color: var(--red); }
+.tasks span { display: block; font-size: 13px; color: var(--muted); }
 
-/* sections */
-.sec { border-top: 1px solid var(--line); }
-.sec .wrap { padding-block: 44px; }
-.sec-head { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; gap: 8px 16px; margin-bottom: 22px; }
-.sec-head h2 { font-family: var(--f-serif); font-size: clamp(22px, 2.6vw, 28px); margin: 0; }
-.sec-head h2::before { content: ""; display: block; width: 40px; height: 4px; background: var(--red); margin-bottom: 12px; }
-.sec-head p { margin: 0; color: var(--ash); font-size: 14px; }
+.sec .wrap { padding-block: 52px; }
+.sec + .sec .wrap { border-top: 1px solid var(--line); }
+.sec-head { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; gap: 6px 16px; margin-bottom: 22px; }
+.sec-head h2 { margin: 0; font-family: var(--f-serif); font-size: clamp(24px, 2.8vw, 30px); }
+.sec-head a, .sec-head .note { font-size: 14px; color: var(--muted); }
+.sec-head a { text-decoration: underline !important; text-decoration-color: var(--red) !important; text-underline-offset: 3px; }
 
-.mission { background: #0d0909; }
-.verbs { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); border: 1px solid var(--line); }
-.verb { padding: 22px 22px 24px; display: grid; gap: 6px; align-content: start; }
-.verb + .verb { border-left: 1px solid var(--line); }
-.verb .la { font-family: var(--f-stencil); font-weight: 900; font-size: clamp(30px, 4vw, 44px); line-height: 1; letter-spacing: .04em; }
-.verb .ko { font-weight: 700; color: var(--red); }
-.verb .gl { font-size: 14px; color: var(--ash); }
+.stories { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 24px; }
+.stories a { display: grid; gap: 10px; }
+.stories a:hover { text-decoration: none; }
+.stories a:hover h3 { text-decoration: underline; text-decoration-color: var(--red); text-underline-offset: 3px; }
+.thumb { aspect-ratio: 16 / 9; max-width: 100%; border: 1px solid var(--line); position: relative; overflow: hidden; }
+.thumb.t1 { background: radial-gradient(circle at 30% 60%, rgba(208,20,48,.55), transparent 45%), repeating-radial-gradient(circle at 30% 60%, transparent 0 14px, rgba(255,255,255,.05) 14px 15px), #0f0b0c; }
+.thumb.t2 { background: linear-gradient(135deg, transparent 48%, rgba(208,20,48,.6) 48% 52%, transparent 52%), repeating-linear-gradient(0deg, rgba(255,255,255,.05) 0 1px, transparent 1px 18px), repeating-linear-gradient(90deg, rgba(255,255,255,.05) 0 1px, transparent 1px 18px), #121011; }
+.thumb.t3 { background: linear-gradient(180deg, transparent 60%, rgba(0,0,0,.6)), radial-gradient(ellipse at 70% 20%, rgba(236,230,228,.18), transparent 50%), linear-gradient(160deg, #2a1c1e, #0d0a0a); }
+.thumb span { position: absolute; left: 0; bottom: 0; background: var(--red); color: #fff; font-family: var(--f-mono); font-size: 11px; letter-spacing: .12em; padding: 4px 9px; }
+.stories h3 { margin: 0; font-size: 18px; line-height: 1.4; }
+.stories time, .press time { font-size: 13px; color: var(--muted); font-variant-numeric: tabular-nums; }
 
-.cols { display: grid; grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr); gap: 48px; }
-.news { list-style: none; margin: 0; padding: 0; border-top: 1px solid var(--line); }
-.news li { display: grid; grid-template-columns: 92px minmax(0, 1fr); gap: 4px 16px; padding: 14px 0; border-bottom: 1px solid var(--line); }
-.news time { font-family: var(--f-mono); font-size: 13px; color: var(--ash); font-variant-numeric: tabular-nums; padding-top: 2px; }
-.news .tag { display: inline-block; font-family: var(--f-mono); font-size: 10.5px; letter-spacing: .1em; border: 1px solid var(--line); color: var(--ash); padding: 1px 6px; margin-right: 8px; vertical-align: 2px; }
-.news .tag.fix { color: var(--ok); border-color: #5b4520; }
-.news .tag.alert { color: var(--red); border-color: var(--red-dim); }
-.news a { font-weight: 500; text-decoration: none; }
-.news a:hover { text-decoration: underline; }
-.more { display: inline-block; margin-top: 16px; font-size: 14px; }
+.cols { display: grid; grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr); gap: 56px; }
+.press { list-style: none; margin: 0; padding: 0; border-top: 1px solid var(--line); }
+.press li { padding: 14px 0; border-bottom: 1px solid var(--line); display: grid; gap: 2px; }
+.press a { font-weight: 600; font-size: 16px; }
+.records { list-style: none; margin: 0; padding: 0; border-top: 1px solid var(--line); }
+.records a { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 12px 0; border-bottom: 1px solid var(--line); }
+.records small { display: block; font-family: var(--f-mono); font-size: 11px; letter-spacing: .08em; color: var(--muted); }
+.lvl { flex: none; font-family: var(--f-mono); font-size: 11px; padding: 2px 8px; background: var(--red-soft); color: #f08a9a; }
+.lvl.ok { background: rgba(255,255,255,.08); color: var(--ink); }
 
-.files { list-style: none; margin: 0; padding: 0; border-top: 1px solid var(--line); }
-.file a { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 2px 14px; padding: 13px 0; border-bottom: 1px solid var(--line); text-decoration: none; }
-.file .code { font-family: var(--f-mono); font-size: 11px; letter-spacing: .1em; color: var(--ash); }
-.file b { font-size: 15.5px; grid-column: 1; }
-.file .seal-tag { grid-column: 2; grid-row: 1 / span 2; align-self: center; font-family: var(--f-mono); font-size: 10.5px; letter-spacing: .12em; color: var(--red); border: 1px solid var(--red-dim); padding: 3px 7px; white-space: nowrap; }
-.file .seal-tag.open { color: var(--ok); border-color: #5b4520; }
-.file a:hover b { text-decoration: underline; text-decoration-color: var(--red); }
+.mission { background: #0f0b0c; }
+.mission .lede2 { margin: -8px 0 30px; max-width: 62ch; color: #cbc1bf; }
+.pillars { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 32px; }
+.pillars li { border-top: 3px solid var(--red); padding-top: 16px; }
+.pillars .la { display: block; font-family: var(--f-serif); font-weight: 700; font-size: 26px; }
+.pillars .ko { display: block; font-weight: 700; font-size: 14px; color: var(--muted); margin-bottom: 8px; }
+.pillars p { margin: 0; color: #cbc1bf; font-size: 15px; }
+.more-links { display: flex; flex-wrap: wrap; gap: 8px 24px; margin-top: 32px; font-weight: 700; font-size: 14.5px; }
+.more-links a::after { content: " ›"; color: var(--red); }
 
-/* footer */
-.foot { background: #000; border-top: 4px solid var(--red); font-size: 13.5px; }
-.totop { border-bottom: 1px solid #1d1516; }
-.totop .wrap { padding-block: 12px; }
-.totop button, .agency-row button { font: 500 13px var(--f-body); color: var(--bone); background: none; border: 0; padding: 0; cursor: pointer; text-decoration: underline; text-decoration-color: var(--red); text-underline-offset: 3px; }
-.fcols { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 28px; padding-block: 32px; }
-.fcols h3 { font-size: 13px; letter-spacing: .06em; margin: 0 0 10px; color: var(--ash); font-weight: 500; }
-.fcols ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
-.fcols a { text-decoration: none; }
-.fcols a:hover { text-decoration: underline; }
-.fcols .contact p { margin: 0 0 6px; color: var(--ash); }
-.fcols .contact b { color: var(--bone); font-family: var(--f-mono); font-weight: 500; }
-.agency { background: #0d0909; border-top: 1px solid #1d1516; }
-.agency .wrap { display: grid; gap: 16px; padding-block: 24px 30px; }
-.agency .id { display: flex; align-items: center; gap: 14px; }
-.agency .id svg { width: 52px; height: 52px; flex: none; }
-.agency .id div { font-family: var(--f-serif); font-weight: 700; font-size: 16px; line-height: 1.35; }
-.agency .id small { display: block; font-family: var(--f-mono); font-weight: 400; font-size: 11px; letter-spacing: .14em; color: var(--red); }
-.agency p { margin: 0; color: var(--ash); max-width: 72ch; font-size: 13px; }
-.agency-row { display: flex; flex-wrap: wrap; gap: 6px 20px; font-size: 13px; }
-.agency-row a { text-decoration: none; }
-.agency-row a:hover { text-decoration: underline; }
+.tip { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 20px 40px; align-items: center; border-left: 4px solid var(--red); padding: 8px 0 8px 24px; }
+.tip h2 { margin: 0; font-family: var(--f-serif); font-size: clamp(22px, 2.6vw, 28px); }
+.tip p { margin: 8px 0 0; color: #cbc1bf; max-width: 60ch; }
+.tip .line { display: grid; gap: 10px; justify-items: start; }
+.tip .num { font-family: var(--f-mono); font-size: 15px; }
+.tip .btn-tip { font-weight: 700; padding: 12px 22px; background: var(--red); color: #fff !important; }
+.tip .btn-tip:hover { text-decoration: none; background: #e3203d; }
 
-/* access-denied toast */
+.footer { font-size: 14px; }
+.totop { background: var(--void); }
+.totop .wrap { padding-block: 16px; }
+.totop button { font: 14px var(--f-us); color: var(--ink); background: none; border: 0; padding: 0; cursor: pointer; text-decoration: underline; text-decoration-color: var(--red); text-underline-offset: 3px; }
+.fnav { background: var(--surface); border-top: 3px solid var(--red); }
+.fnav .wrap { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 12px 28px; padding-block: 22px; }
+.fnav ul { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 8px 26px; font-weight: 700; }
+.fnav .ops { color: var(--muted); font-size: 13.5px; }
+.fnav .ops b { color: var(--ink); font-family: var(--f-mono); font-weight: 500; }
+.identifier { background: #000; color: var(--muted); font-size: 13.5px; }
+.identifier .wrap { display: grid; gap: 18px; padding-block: 28px 36px; }
+.ident-top { display: flex; align-items: center; gap: 14px; }
+.ident-top svg { width: 48px; height: 48px; flex: none; }
+.ident-top small { display: block; font-family: var(--f-mono); font-size: 12px; color: var(--muted); }
+.ident-top span { color: var(--ink); font-weight: 700; font-size: 15px; }
+.req { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(3, minmax(0, max-content)); gap: 8px 40px; }
+.req a { color: #d6cdcb !important; text-decoration: underline !important; text-decoration-color: #4a3b3d !important; text-underline-offset: 3px; }
+.req a:hover { text-decoration-color: var(--red) !important; }
+.ident-bottom { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 12px; border-top: 1px solid #1e1718; padding-top: 18px; }
+.ident-bottom p { margin: 0; }
+.ident-bottom button { font: 13.5px var(--f-us); color: var(--ink); background: none; border: 1px solid var(--line); padding: 8px 14px; cursor: pointer; }
+.ident-bottom button:hover { border-color: var(--red); }
+
 .toast {
-  position: fixed; z-index: 60; left: 50%; transform: translateX(-50%);
-  bottom: calc(18px + env(safe-area-inset-bottom, 0px));
-  width: min(440px, calc(100% - 32px)); background: #0d0909; border: 1px solid var(--red-dim); border-left: 4px solid var(--red);
-  padding: 12px 16px; font-size: 14px; box-shadow: 0 10px 30px rgba(0,0,0,.6);
+  position: fixed; z-index: 60; left: 50%; transform: translateX(-50%); bottom: calc(18px + env(safe-area-inset-bottom, 0px));
+  width: min(420px, calc(100% - 32px)); padding: 12px 16px;
+  background: rgba(20,15,16,.95); border: 1px solid var(--line); border-left: 4px solid var(--red); box-shadow: 0 12px 30px rgba(0,0,0,.5); font-size: 14px;
 }
-.toast b { display: block; font-family: var(--f-mono); font-size: 11px; letter-spacing: .14em; color: var(--red); font-weight: 500; margin-bottom: 2px; }
+.toast b { display: block; color: var(--red); font-family: var(--f-mono); font-size: 11.5px; letter-spacing: .12em; font-weight: 500; }
 
-@media (max-width: 860px) {
-  .feature .wrap, .cols { grid-template-columns: 1fr; gap: 32px; }
-  .fcols { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .utility { justify-items: start; width: 100%; }
+main [id] { scroll-margin-top: 72px; }
+.sub-ko { display: block; font-family: var(--f-us); font-weight: 400; font-size: 14px; color: var(--muted); margin-top: 4px; }
+
+/* about */
+.about-grid { display: grid; grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr); gap: 48px; }
+.about-grid .lead { margin: 0 0 24px; font-size: 16.5px; color: #d6cdcb; max-width: 60ch; }
+.facts { margin: 0; display: grid; grid-template-columns: max-content minmax(0, 1fr); border-top: 1px solid var(--line); }
+.facts dt, .facts dd { margin: 0; padding: 12px 0; border-bottom: 1px solid var(--line); }
+.facts dt { padding-right: 24px; font-size: 13px; color: var(--muted); }
+.facts dt small { display: block; font-family: var(--f-mono); font-size: 10.5px; letter-spacing: .12em; text-transform: uppercase; }
+.facts dd { font-weight: 600; }
+.facts .motto { font-family: var(--f-serif); font-size: 18px; letter-spacing: .02em; }
+.values h3 { margin: 0 0 4px; font-size: 15px; }
+.values > p { margin: 0 0 14px; font-size: 13px; color: var(--muted); }
+.values ul { list-style: none; margin: 0; padding: 0; border-top: 1px solid var(--line); }
+.values li { display: grid; grid-template-columns: 44px minmax(0, 1fr); align-items: center; padding: 12px 0; border-bottom: 1px solid var(--line); }
+.values .ltr { font-family: var(--f-serif); font-weight: 700; font-size: 28px; color: var(--red); line-height: 1; }
+.values b { display: block; font-size: 16px; }
+.values span { font-size: 13px; color: var(--muted); }
+
+/* entity classes */
+.intro { margin: -6px 0 18px; max-width: 64ch; color: #d6cdcb; }
+.forms { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 26px; }
+.forms span { font-size: 13px; padding: 4px 12px; border: 1px solid var(--line); color: var(--ink); }
+.classes { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; }
+.classes li { background: var(--surface); border-top: 4px solid var(--sev); padding: 20px; display: grid; gap: 14px; align-content: start; }
+.classes .c1 { --sev: var(--red); }
+.classes .c2 { --sev: #8a2131; }
+.classes .c3 { --sev: #5a4d4e; }
+.classes .cl { display: flex; align-items: baseline; gap: 10px; }
+.classes .cl b { font-family: var(--f-serif); font-size: 32px; line-height: 1; }
+.classes .cl small { font-family: var(--f-mono); font-size: 11px; letter-spacing: .14em; color: var(--muted); }
+.classes dl { margin: 0; display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 6px 14px; font-size: 14px; }
+.classes dt { color: var(--muted); }
+.classes dd { margin: 0; font-weight: 600; }
+.classes .act { margin: 0; padding-top: 12px; border-top: 1px solid var(--line); font-size: 14px; color: #d6cdcb; }
+
+/* ranks */
+.ranks { display: grid; grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr); gap: 32px; align-items: start; }
+.chain { list-style: none; margin: 0; padding: 0; display: grid; gap: 14px; position: relative; }
+.chain::before { content: ""; position: absolute; left: 27px; top: 28px; bottom: 28px; width: 2px; background: linear-gradient(var(--red), #3a2d2e); }
+.rank { display: grid; grid-template-columns: 56px minmax(0, 1fr); gap: 16px; align-items: start; position: relative; }
+.rank .badge { width: 56px; height: 56px; display: grid; place-items: center; font-family: var(--f-serif); font-weight: 700; font-size: 26px; background: var(--void); border: 2px solid var(--red); }
+.rank h3 { margin: 4px 0 2px; font-size: 16.5px; }
+.rank p { margin: 0; font-size: 13.5px; color: var(--muted); }
+.qbox { border: 1px dashed #5a4d4e; padding: 18px; display: grid; gap: 12px; }
+.qbox .rank .badge { border-color: #8f8483; border-style: dashed; }
+.qbox .why { margin: 0; font-size: 13px; color: var(--muted); padding-top: 12px; border-top: 1px solid var(--line); }
+.order { margin: 0 0 18px; font-family: var(--f-mono); font-size: 12px; letter-spacing: .1em; color: var(--muted); }
+.order b { color: var(--ink); font-weight: 500; }
+
+/* protocols */
+.protocols { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0; border-top: 1px solid var(--line); }
+.protocols li { padding: 20px 24px 22px 0; display: grid; gap: 8px; align-content: start; }
+.protocols li + li { padding-left: 24px; border-left: 1px solid var(--line); }
+.protocols .no { font-family: var(--f-mono); font-size: 12px; color: var(--red); letter-spacing: .14em; }
+.protocols h3 { margin: 0; font-size: 19px; }
+.protocols h3 small { font-family: var(--f-mono); font-weight: 400; font-size: 11px; letter-spacing: .12em; color: var(--muted); margin-left: 6px; }
+.protocols p { margin: 0; font-size: 14.5px; color: #d6cdcb; }
+.protocols .note { font-size: 13px; color: var(--muted); }
+.warn { justify-self: start; font-size: 12px; font-weight: 700; color: #f08a9a; background: var(--red-soft); padding: 3px 9px; }
+
+/* ---------- sub pages ---------- */
+.view .wrap { padding-block: 36px 72px; }
+.crumbs { font-size: 13px; color: var(--muted); margin-bottom: 22px; }
+.crumbs a { text-decoration: underline !important; text-decoration-color: var(--red) !important; text-underline-offset: 3px; }
+.view h1 { margin: 0; font-family: var(--f-serif); font-weight: 700; font-size: clamp(28px, 4vw, 42px); line-height: 1.2; text-wrap: balance; }
+.view h1 .sub-ko { font-size: 15px; }
+.view .lead { margin: 18px 0 34px; max-width: 64ch; color: #d6cdcb; font-size: 16.5px; }
+.view h2 { margin: 40px 0 14px; font-size: 20px; }
+.prose { max-width: 70ch; }
+.prose p, .prose li { color: #d6cdcb; }
+.prose ul, .prose ol { padding-left: 1.2em; display: grid; gap: 6px; }
+.prose h2:first-child { margin-top: 0; }
+.meta-line { display: flex; gap: 12px; align-items: center; font-size: 13px; color: var(--muted); margin: 0 0 12px; }
+.tag { font-family: var(--f-mono); font-size: 11px; letter-spacing: .1em; padding: 2px 8px; border: 1px solid var(--line); color: var(--ink); }
+.back { margin-top: 40px; font-size: 14px; }
+.back a { text-decoration: underline !important; text-decoration-color: var(--red) !important; text-underline-offset: 3px; }
+.btn-link { display: inline-block; font-weight: 700; font-size: 15px; padding: 12px 22px; background: var(--red); color: #fff !important; }
+.btn-link:hover { text-decoration: none !important; background: #e3203d; }
+.classified { display: inline-block; margin-bottom: 14px; font-family: var(--f-mono); font-size: 11px; letter-spacing: .16em; color: var(--red); border: 1px solid var(--red-dim); padding: 3px 9px; }
+
+.tracks { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
+.track { background: var(--surface); border-top: 3px solid var(--red); padding: 22px; display: grid; gap: 10px; align-content: start; }
+.track .rk { font-family: var(--f-mono); font-size: 12px; letter-spacing: .14em; color: var(--red); }
+.track h3 { margin: 0; font-size: 19px; }
+.track dl { margin: 0; display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 6px 14px; font-size: 14px; }
+.track dt { color: var(--muted); }
+.track dd { margin: 0; }
+.process { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 12px; counter-reset: step; }
+.process li { counter-increment: step; border-top: 2px solid var(--line); padding-top: 12px; font-size: 14px; color: #d6cdcb; }
+.process li::before { content: counter(step, decimal-leading-zero); display: block; font-family: var(--f-mono); font-size: 12px; color: var(--red); margin-bottom: 4px; }
+.process b { display: block; color: var(--ink); font-size: 15px; }
+
+.tbl { overflow-x: auto; border: 1px solid var(--line); }
+.tbl table { width: 100%; border-collapse: collapse; font-size: 14px; min-width: 560px; }
+.tbl th, .tbl td { text-align: left; padding: 11px 14px; border-bottom: 1px solid var(--line); vertical-align: top; }
+.tbl th { background: var(--surface); color: var(--muted); font-weight: 600; font-size: 12.5px; }
+.tbl tr:last-child td { border-bottom: 0; }
+.tbl td.num { font-family: var(--f-mono); font-variant-numeric: tabular-nums; white-space: nowrap; }
+
+.contacts { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
+.contact { background: var(--surface); padding: 20px; display: grid; gap: 6px; align-content: start; }
+.contact small { font-family: var(--f-mono); font-size: 11px; letter-spacing: .12em; color: var(--muted); text-transform: uppercase; }
+.contact b { font-size: 17px; }
+.contact p { margin: 0; font-size: 14px; color: #d6cdcb; }
+.contact .num { font-family: var(--f-mono); }
+
+.safety { background: var(--red-soft); border-left: 4px solid var(--red); padding: 18px 22px; margin-bottom: 32px; max-width: 760px; }
+.safety h2 { margin: 0 0 8px; font-size: 16px; }
+.safety ul { margin: 0; padding-left: 1.2em; display: grid; gap: 4px; color: #e3d9d7; font-size: 14.5px; }
+.form { display: grid; gap: 18px; max-width: 640px; }
+.form .f label, .form legend { display: block; font-size: 14px; font-weight: 600; margin-bottom: 6px; padding: 0; }
+.form .f .hint { display: block; font-size: 12.5px; color: var(--muted); font-weight: 400; }
+.form .req { color: var(--red); }
+.form input[type="text"], .form input[type="datetime-local"], .form select, .form textarea {
+  width: 100%; font: 15px var(--f-us); color: var(--ink); background: #000; border: 1px solid var(--line); padding: 10px 12px; }
+.form textarea { min-height: 130px; resize: vertical; }
+.form input:focus, .form select:focus, .form textarea:focus { outline: none; border-color: var(--red); }
+.form fieldset { border: 0; margin: 0; padding: 0; }
+.form .radios { display: flex; flex-wrap: wrap; gap: 8px 20px; font-size: 14.5px; }
+.form .radios label { display: inline-flex; align-items: center; gap: 6px; font-weight: 400; margin: 0; }
+.form input[type="radio"] { accent-color: var(--red); }
+.form .err { margin: 0; color: #f08a9a; font-size: 14px; }
+.form button { justify-self: start; font: 700 15px var(--f-us); color: #fff; background: var(--red); border: 0; padding: 12px 24px; cursor: pointer; }
+.form button:hover { background: #e3203d; }
+.receipt { max-width: 640px; background: var(--surface); border-top: 3px solid var(--red); padding: 26px; display: grid; gap: 12px; }
+.receipt h2 { margin: 0; font-size: 20px; }
+.receipt .no { font-family: var(--f-mono); font-size: 20px; letter-spacing: .04em; }
+.receipt p { margin: 0; color: #d6cdcb; }
+.receipt button { justify-self: start; font: 600 14px var(--f-us); color: var(--ink); background: none; border: 1px solid var(--line); padding: 9px 16px; cursor: pointer; }
+
+.tiles { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; margin-bottom: 8px; }
+.tile { background: var(--surface); padding: 20px; display: grid; gap: 4px; }
+.tile small { font-size: 13px; color: var(--muted); }
+.tile b { font-family: var(--f-serif); font-size: 34px; line-height: 1.1; font-variant-numeric: tabular-nums; }
+.tile span { font-size: 13px; color: #d6cdcb; }
+
+.results { list-style: none; margin: 0; padding: 0; border-top: 1px solid var(--line); max-width: 780px; }
+.results li { padding: 16px 0; border-bottom: 1px solid var(--line); display: grid; gap: 4px; }
+.results a { font-weight: 700; font-size: 17px; text-decoration: underline !important; text-decoration-color: var(--red) !important; text-underline-offset: 3px; }
+.results p { margin: 0; font-size: 14px; color: var(--muted); }
+.results .lock { justify-self: start; font-family: var(--f-mono); font-size: 11px; color: #f08a9a; background: var(--red-soft); padding: 1px 8px; }
+.results mark { background: rgba(208,20,48,.35); color: var(--ink); }
+
+/* ---------- forbidden keyword: glitch + security alert ---------- */
+.glitch-layer { position: fixed; inset: 0; z-index: 90; pointer-events: none; overflow: hidden; }
+.glitch-layer canvas { position: absolute; inset: 0; width: 100%; height: 100%; image-rendering: pixelated; opacity: .2; mix-blend-mode: screen; }
+.glitch-layer .scan { position: absolute; inset: 0; background: repeating-linear-gradient(0deg, rgba(0,0,0,.4) 0 1px, transparent 1px 3px); animation: roll 1s linear infinite; }
+.glitch-layer .vignette { position: absolute; inset: 0; background: radial-gradient(ellipse at center, transparent 35%, rgba(130,0,18,.55)); animation: throb .8s steps(3) infinite; }
+.tear { position: absolute; inset: 0; }
+.tear i { position: absolute; left: 0; right: 0; display: none; }
+.tear i.inv { -webkit-backdrop-filter: invert(1); backdrop-filter: invert(1); }
+.tear i.hue { -webkit-backdrop-filter: hue-rotate(160deg) saturate(5) contrast(1.6); backdrop-filter: hue-rotate(160deg) saturate(5) contrast(1.6); }
+.tear i.red { background: rgba(208,20,48,.4); mix-blend-mode: screen; }
+@keyframes roll { to { background-position: 0 12px; } }
+@keyframes throb { 50% { opacity: .55; } }
+
+.lobby.glitching { animation: jitter .16s steps(2) infinite, flick 1.1s steps(1) infinite; }
+.lobby.glitching * { text-shadow: 2px 0 rgba(255,0,64,.75), -2px 0 rgba(0,240,255,.55); }
+@keyframes jitter {
+  0% { transform: translate(0, 0); } 25% { transform: translate(-4px, 1px) skewX(-1.5deg); }
+  50% { transform: translate(3px, -2px); } 75% { transform: translate(-1px, 3px) skewX(1deg); } 100% { transform: translate(0, 0); }
+}
+@keyframes flick {
+  0% { filter: none; } 30% { filter: contrast(1.6) saturate(2); } 34% { filter: invert(1) hue-rotate(180deg); }
+  37% { filter: none; } 70% { filter: brightness(1.8) contrast(2); } 73% { filter: none; }
+}
+
+.sec-alert { position: fixed; inset: 0; z-index: 110; display: grid; place-items: center; background: rgba(0,0,0,.5);
+  padding-left: var(--gl); padding-right: var(--gr); }
+.sa-box { width: min(480px, 100%); background: #050303; border: 1px solid var(--red); box-shadow: 0 0 44px rgba(208,20,48,.45);
+  font-family: var(--f-mono); color: var(--ink); animation: sa-in .45s steps(5) both; }
+@keyframes sa-in {
+  0% { clip-path: inset(48% 0 48% 0); transform: translateX(-12px); } 40% { clip-path: inset(10% 0 70% 0); transform: translateX(9px); }
+  60% { clip-path: inset(0 0 30% 0); transform: translateX(-3px); } 100% { clip-path: inset(0); transform: none; }
+}
+.sa-bar { display: flex; align-items: center; gap: 10px; background: var(--red); color: #fff; padding: 8px 14px; font-size: 12px; letter-spacing: .16em; animation: barblink .5s steps(1) infinite; }
+.sa-bar svg { width: 16px; height: 16px; flex: none; }
+@keyframes barblink { 50% { background: #6e0916; } }
+.sa-body { padding: 20px 20px 22px; display: grid; gap: 10px; font-size: 13.5px; line-height: 1.6; }
+.sa-title { font-family: var(--f-us); font-weight: 800; font-size: 27px; letter-spacing: .03em; position: relative; }
+.gtext::before, .gtext::after { content: attr(data-text); position: absolute; left: 0; top: 0; width: 100%; }
+.gtext::before { color: #0ff; opacity: .8; animation: gsplit .35s steps(2) infinite; }
+.gtext::after { color: var(--red); animation: gsplit .5s steps(2) infinite reverse; }
+@keyframes gsplit {
+  0% { clip-path: inset(0 0 70% 0); transform: translateX(-3px); } 50% { clip-path: inset(40% 0 20% 0); transform: translateX(3px); }
+  100% { clip-path: inset(80% 0 0 0); transform: translateX(-1px); }
+}
+.sa-code { color: var(--muted); font-size: 11.5px; letter-spacing: .1em; }
+.sa-lines { display: grid; gap: 4px; min-height: 6.4em; font-family: var(--f-us); font-size: 14.5px; }
+.sa-lines p { margin: 0; }
+.sa-lines .bad { color: #ff3b55; font-weight: 700; animation: badflick .14s steps(2) infinite; }
+@keyframes badflick { 50% { opacity: .35; transform: translateX(2px); } }
+.sa-count { padding-top: 12px; border-top: 1px dashed #3a2a2c; color: var(--muted); }
+.sa-count b { color: #fff; font-size: 18px; }
+.blackout { position: fixed; inset: 0; z-index: 130; background: #000; transition: opacity .9s ease; }
+.blackout.fade { opacity: 0; }
+@media (prefers-reduced-motion: reduce) {
+  .lobby.glitching, .glitch-layer .scan, .glitch-layer .vignette, .sa-box, .sa-bar, .gtext::before, .gtext::after, .sa-lines .bad { animation: none !important; }
+}
+
+@media (max-width: 900px) {
+  .tasks ul { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .tasks a, .tasks li + li a { padding: 14px 0; border-right: 0; border-bottom: 1px solid var(--line); }
+  .cols, .about-grid, .ranks { grid-template-columns: 1fr; }
+  .process { grid-template-columns: repeat(2, minmax(0, 1fr)) !important; }
+  .tiles { grid-template-columns: 1fr; }
+  .classes { grid-template-columns: 1fr; }
+  .req { grid-template-columns: repeat(2, minmax(0, max-content)); }
+}
+@media (max-width: 680px) {
+  .util { justify-items: start; width: 100%; }
+  .util ul { display: none; }
   .search { width: 100%; }
-}
-@media (max-width: 720px) {
-  .verbs { grid-template-columns: 1fr; }
-  .verb + .verb { border-left: 0; border-top: 1px solid var(--line); }
-  .identity svg { width: 54px; height: 54px; }
-  .utility ul { display: none; }
   .menu-btn { display: block; }
-  .mainnav .wrap { flex-direction: column; }
-  .mainnav ul { display: none; flex-direction: column; padding-bottom: 8px; }
-  .mainnav.open ul { display: flex; }
-  .mainnav li a, .mainnav li:first-child a { padding: 10px 0; border-bottom: 1px solid var(--line); }
+  .header .wrap { align-items: center; }
+  .nav ul { display: none; flex-direction: column; padding-bottom: 8px; }
+  .nav.open ul { display: flex; }
+  .nav .wrap { display: flex; flex-direction: column; align-items: flex-start; padding-block: 8px; }
+  .nav a, .nav li:first-child a { padding: 10px 0; }
   .threat a { margin-left: 0; }
-  .news li { grid-template-columns: 1fr; }
-  .strip .meta .site { display: none; }
-  .door .plate { font-size: 10px; letter-spacing: .08em; }
-  .door .plate .x { display: none; }
-  .door .emblem { top: 36%; }
-  .door.left .stencil, .door.right .stencil { bottom: auto; top: calc(36% + min(29vw, 23vh, 170px) + 20px); }
+  .tasks ul, .stories, .pillars, .classes, .protocols, .tracks, .contacts { grid-template-columns: 1fr; }
+  .protocols li, .protocols li + li { padding: 18px 0; border-left: 0; border-bottom: 1px solid var(--line); }
+  .hero .mark { width: 360px; height: 360px; right: -140px; }
+  .hero .wrap { padding-block: 48px 44px; }
+  .tip { grid-template-columns: 1fr; padding-left: 18px; }
+  .req { grid-template-columns: 1fr; }
+  .etch, .notice { display: none; }
 }
-@media (max-width: 440px) { .fcols { grid-template-columns: 1fr; } }
-@media (max-height: 640px) {
-  .door .emblem { top: 34%; width: min(40vw, 38vh, 260px); }
-  .door .stencil { display: none; }
+@media (max-height: 620px) {
+  .doors { --em: min(36vw, 28vh, 220px); }
+  .doors .band, .door .emblem, .etch { top: 28%; }
 }
 @media (prefers-reduced-motion: reduce) {
-  .door, .beam, .strip, .console { transition-duration: .01s !important; }
-  .gate.unlocking .door { animation: none !important; }
-  .lamp { animation: none; }
-  .gate.opened { transition: opacity .3s; opacity: 0; }
+  .door, .lobby { transition-duration: .01s !important; }
+  .gate { transition: opacity .4s; }
+  .gate.open { opacity: 0; }
+  .sensor, .steps li::before { animation: none !important; }
 }
 </style>
 </head>
@@ -352,372 +561,993 @@ body.locked { overflow: hidden; }
   <defs>
     <symbol id="emblem" viewBox="0 0 200 200">
       <path id="ring" d="M100,100 m-88,0 a88,88 0 1,1 176,0 a88,88 0 1,1 -176,0" fill="none"/>
-      <circle cx="100" cy="100" r="98" fill="#0b0808" stroke="#d01430" stroke-width="2.5"/>
-      <circle cx="100" cy="100" r="79" fill="none" stroke="#d01430" stroke-width="1"/>
-      <text font-family="IBM Plex Mono, monospace" font-size="8.6" font-weight="500" fill="#ebe4e2" letter-spacing="1.2">
+      <circle cx="100" cy="100" r="98" stroke-width="2.5" style="fill:var(--em-bg,#0b0808);stroke:var(--em-red,#d01430)"/>
+      <circle cx="100" cy="100" r="79" fill="none" stroke-width="1" style="stroke:var(--em-red,#d01430)"/>
+      <text font-family="IBM Plex Mono, monospace" font-size="8.6" font-weight="500" letter-spacing="1.2" style="fill:var(--em-ink,#ebe4e2)">
         <textPath href="#ring" textLength="548" lengthAdjust="spacing">ANOMALY CONTROL AND EVALUATION AGENCY ✕ INTELLIGE · CONTINE · SERVA ✕</textPath>
       </text>
-      <!-- containment triangle -->
-      <path d="M100 152 L52 69 L148 69 Z" fill="none" stroke="#d01430" stroke-width="5" stroke-linejoin="miter"/>
-      <!-- restraint lines from the anomaly to each wall -->
-      <path d="M100 98 L100 69 M100 98 L76 111 M100 98 L124 111" stroke="#ebe4e2" stroke-width="2"/>
-      <circle cx="100" cy="98" r="15" fill="#0b0808" stroke="#ebe4e2" stroke-width="2"/>
-      <circle cx="100" cy="98" r="6.5" fill="#d01430"/>
-      <!-- three clamps at the vertices -->
-      <path d="M44 62 h18 M44 62 v14 M156 62 h-18 M156 62 v14 M92 162 h16" stroke="#ebe4e2" stroke-width="3" fill="none"/>
+      <path d="M100 152 L52 69 L148 69 Z" fill="none" stroke-width="5" style="stroke:var(--em-red,#d01430)"/>
+      <path d="M100 98 L100 69 M100 98 L76 111 M100 98 L124 111" stroke-width="2" style="stroke:var(--em-ink,#ebe4e2)"/>
+      <circle cx="100" cy="98" r="15" stroke-width="2" style="fill:var(--em-bg,#0b0808);stroke:var(--em-ink,#ebe4e2)"/>
+      <circle cx="100" cy="98" r="6.5" style="fill:var(--em-red,#d01430)"/>
+      <path d="M44 62 h18 M44 62 v14 M156 62 h-18 M156 62 v14 M92 162 h16" stroke-width="3" fill="none" style="stroke:var(--em-ink,#ebe4e2)"/>
     </symbol>
   </defs>
 </svg>
 
-<!-- ============ GATE ============ -->
-<div class="gate" id="gate" role="dialog" aria-modal="true" aria-labelledby="c-title">
+<!-- ================= GATE ================= -->
+<div class="gate" id="gate" role="dialog" aria-modal="true" aria-labelledby="card-title">
+  <div class="lintel">
+    <span>A.C.E. 미국 본부 · 주 출입구</span>
+    <span class="sensor" aria-hidden="true"></span>
+    <span class="clock" id="clock">--:--</span>
+  </div>
   <div class="doors" aria-hidden="true">
     <div class="door left">
-      <span class="plate">Gate 00-A<span class="x"> · Load 40 t</span></span>
-      <span class="stencil">No<br>Entry</span>
+      <div class="band"></div>
+      <span class="etch"><b>A.C.E.</b>Headquarters</span>
       <svg class="emblem"><use href="#emblem"/></svg>
+      <span class="notice">관계자 외 출입 금지</span>
     </div>
     <div class="door right">
-      <span class="plate">Seal intact</span>
-      <span class="stencil">Site<br>00</span>
+      <div class="band"></div>
+      <span class="etch"><b>Pittsburgh</b>Main Entrance</span>
       <svg class="emblem"><use href="#emblem"/></svg>
-    </div>
-    <div class="beam"></div>
-  </div>
-
-  <div class="strip">
-    <div class="strip-inner">
-      <span class="lamp" aria-hidden="true"></span>
-      <span class="warn">통제 구역 · 승인되지 않은 출입 시 즉시 구금 및 기억 처리 대상</span>
-      <span class="meta"><span class="site">Site-00 · 정문</span><span id="clock">--:--:--</span></span>
+      <span class="notice">AUTHORIZED PERSONNEL ONLY</span>
     </div>
   </div>
 
-  <form class="console" id="console" autocomplete="off" novalidate>
-    <div class="c-head"><span>검문소 <b>CP-01</b></span><span id="c-state">대기 중</span></div>
-    <h2 class="c-title" id="c-title">신원 확인
-      <small>A.C.E. 본부 시설에 들어가려면 신원 확인을 거쳐야 합니다.</small>
-    </h2>
+  <form class="card" id="card" autocomplete="off" novalidate>
+    <div class="where"><i aria-hidden="true"></i>주 출입구 안내</div>
 
-    <div id="stage-idle" class="field">
-      <label for="codename">요원 식별명</label>
-      <input id="codename" name="codename" maxlength="24" placeholder="비워 두면 방문자로 등록" spellcheck="false">
+    <div id="st-idle" style="display:grid;gap:14px">
+      <div>
+        <h2 id="card-title">출입 확인</h2>
+        <p>요원 식별명을 입력하거나 방문자로 입장하세요.</p>
+      </div>
+      <div>
+        <label for="codename">요원 식별명 (선택)</label>
+        <input id="codename" maxlength="24" placeholder="예: J. Harrow" spellcheck="false">
+      </div>
+      <div class="row">
+        <button class="btn" type="submit">출입 확인</button>
+        <button class="btn ghost" type="button" id="visitor">방문자로 입장</button>
+      </div>
     </div>
 
-    <div id="stage-scan" hidden>
-      <ul class="log" id="log" aria-live="polite"></ul>
-      <div class="bar" style="margin-top:12px"><i id="bar"></i></div>
-    </div>
+    <ul class="steps" id="st-scan" hidden aria-live="polite">
+      <li class="wait">출입증 확인</li>
+      <li class="wait">생체 인증</li>
+      <li class="wait">출입 권한 확인</li>
+    </ul>
 
-    <div id="stage-ok" hidden>
-      <div class="granted">Access Granted</div>
-    </div>
-
-    <div class="actions" id="actions">
-      <button class="btn" id="verify" type="submit">신원 확인 시작</button>
-      <button class="btn ghost" id="skip" type="button">바로 입장</button>
-    </div>
+    <div class="welcome" id="st-ok" hidden><span id="greet">환영합니다, 방문자님</span><small id="greet-sub">문이 열립니다. 방문자 권한으로 입장합니다.</small></div>
   </form>
 </div>
 
-<!-- ============ LOBBY ============ -->
-<main class="lobby" id="lobby" inert>
-  <div class="offbanner">
+<!-- ================= LOBBY ================= -->
+<div class="lobby behind" id="lobby" inert>
+  <a class="skip" href="#content">Skip to main content</a>
+
+  <section class="banner" aria-label="Official website of the Anomaly Control and Evaluation Agency">
     <div class="wrap">
       <details>
-        <summary><span class="flag" aria-hidden="true"></span><span>A.C.E. 공식 내부망입니다.</span> <span class="how">공식 사이트 확인 방법</span></summary>
+        <summary><svg aria-hidden="true"><use href="#emblem"/></svg><span>An official website of the Anomaly Control and Evaluation Agency</span><u>Here's how you know</u></summary>
         <div class="explain">
           <div>
-            <svg viewBox="0 0 28 28" aria-hidden="true"><rect x="1" y="1" width="26" height="26" fill="none" stroke="#d01430" stroke-width="2"/><path d="M7 14h14M14 7v14" stroke="#ebe4e2" stroke-width="2"/></svg>
-            <p><b>공식 주소는 .ace.int로 끝납니다.</b><br>검문소 CP-01을 거치지 않은 경로로 접속했다면 즉시 창을 닫고 상황실에 보고하십시오.</p>
+            <svg viewBox="0 0 34 34" aria-hidden="true"><circle cx="17" cy="17" r="16" fill="#2a0a10"/><path d="M8 25h18M10 22V14M15 22V14M19 22V14M24 22V14M7 13l10-6 10 6z" stroke="#ece6e4" stroke-width="1.6" fill="none"/></svg>
+            <p><b>Official websites use .ace.int</b>.ace.int 주소는 통제국이 직접 운영하는 사이트입니다. 주 출입구를 거치지 않고 접속했다면 창을 닫으세요.</p>
           </div>
           <div>
-            <svg viewBox="0 0 28 28" aria-hidden="true"><rect x="5" y="12" width="18" height="14" fill="#d01430"/><path d="M9 12V8a5 5 0 0 1 10 0v4" fill="none" stroke="#ebe4e2" stroke-width="2.5"/></svg>
-            <p><b>모든 세션은 기록됩니다.</b><br>열람한 문서와 체류 시간은 감사국에 자동 전송되며, 등급을 넘는 열람 시도는 경고 없이 차단됩니다.</p>
+            <svg viewBox="0 0 34 34" aria-hidden="true"><circle cx="17" cy="17" r="16" fill="#2a0a10"/><rect x="11" y="16" width="12" height="9" fill="#d01430"/><path d="M13.5 16v-3a3.5 3.5 0 0 1 7 0v3" stroke="#ece6e4" stroke-width="1.8" fill="none"/></svg>
+            <p><b>Every session is logged</b>열람한 문서와 체류 시간은 통제국에 기록됩니다.</p>
           </div>
         </div>
       </details>
-      <div class="session">접속자 <b id="who">방문자</b> · 등급 <span class="cl" id="cl">CL-1</span></div>
+      <span class="session">Signed in <b id="who">VISITOR</b> · <em id="role">GUEST</em></span>
     </div>
-  </div>
+  </section>
 
-  <header class="masthead">
+  <header class="header">
     <div class="wrap">
       <a class="identity" href="#lobby" id="home">
         <svg aria-hidden="true"><use href="#emblem"/></svg>
-        <span><span class="nm">Anomaly Control and Evaluation Agency</span><span class="sub">A.C.E. · 이상현상 통제평가국</span></span>
+        <span><span class="nm">Anomaly Control and Evaluation Agency</span><span class="sub">이상현상 통제국</span></span>
       </a>
-      <div class="utility">
+      <div class="util">
         <ul>
-          <li><a href="#" data-cl="2">기록 공개 청구</a></li>
-          <li><a href="#" data-cl="1">목격 신고</a></li>
-          <li><a href="#" data-cl="1">연락처</a></li>
-          <li><a href="#" data-cl="1">English</a></li>
+          <li><a href="#report">Tip Line</a></li>
+          <li><a href="#contact">Contact</a></li>
         </ul>
         <form class="search" id="search" role="search">
-          <label for="q" class="sr" style="position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)">기록 검색</label>
-          <input id="q" type="search" placeholder="기록 번호 또는 키워드">
-          <button type="submit">검색</button>
+          <label class="sr" for="q">Search this site</label>
+          <input id="q" type="search" placeholder="Search this site">
+          <button type="submit">Search</button>
         </form>
       </div>
     </div>
   </header>
 
-  <nav class="mainnav" id="mainnav" aria-label="주 메뉴">
+  <nav class="nav" id="nav" aria-label="Primary navigation">
     <div class="wrap">
-      <button class="menu-btn" id="menu-btn" type="button" aria-expanded="false" aria-controls="menu">메뉴</button>
-      <ul id="menu">
-        <li><a href="#lobby" aria-current="page">홈</a></li>
-        <li><a href="#" data-cl="1">기관 소개</a></li>
-        <li><a href="#" data-cl="2">이상현상 기록</a></li>
-        <li><a href="#" data-cl="2">위협 분류</a></li>
-        <li><a href="#" data-cl="3">관할 시설</a></li>
-        <li><a href="#" data-cl="3">부서와 인원</a></li>
-        <li><a href="#" data-cl="4">사건 보고서</a></li>
-        <li><a href="#" data-cl="1">요원 모집</a></li>
+      <button class="menu-btn" id="menu-btn" type="button" aria-expanded="false" aria-controls="nav-list">Menu</button>
+      <ul id="nav-list">
+        <li><a href="#about">About</a></li>
+        <li><a href="#entities">Entities</a></li>
+        <li><a href="#agents">Agents</a></li>
+        <li><a href="#protocols">Protocols</a></li>
+        <li><a href="#notices">News</a></li>
+        <li><a href="#careers">Careers</a></li>
       </ul>
     </div>
   </nav>
 
-  <div class="threat" role="status">
+  <div class="threat" role="note">
     <div class="wrap">
-      <span class="lbl">전 세계 통제 경보</span>
-      <span class="meter" aria-hidden="true"><i class="on"></i><i class="on"></i><i class="on"></i><i></i><i></i></span>
-      <span class="lvl">3단계 · 경계<span>2026.11.14 06:00 기준 · 북미, 북대서양</span></span>
-      <a href="#" data-cl="1">경보 체계 안내</a>
+      <strong>PUBLIC NOTICE</strong>
+      <span class="meta">개체로 의심되는 현상을 발견하신 경우 접근을 삼가시고 즉시 신고하여 주시기 바랍니다.</span>
+      <a href="#report">Report an Entity</a>
     </div>
   </div>
 
-  <section class="feature">
-    <div class="wrap">
-      <div>
-        <p class="kicker">국장 성명 · 2026.11.12</p>
-        <h1>보이지 않는 곳에서, 세계는 오늘도 통제되고 있습니다</h1>
-        <p class="lede">
-          A.C.E.는 어느 국가에도 소속되지 않은 비밀 독립기관입니다. 미국 본토와 세계 각지에서 발견되는 이상현상을
-          조사하고, 평가하고, 통제합니다. 기관의 존재는 <span class="redact">██████</span> 협약 서명국 정부 일부에만
-          알려져 있으며, 이 문서를 열람하는 순간부터 귀하의 기록 역시 기관의 관리 대상이 됩니다.
-        </p>
-        <p class="byline">국장 <span class="redact">████████</span> · 본부 Site-00</p>
-        <div class="cta">
-          <a class="primary" href="#" data-cl="1">기관 소개 보기</a>
-          <a href="#" data-cl="1">성명 전문</a>
-        </div>
-      </div>
-      <aside class="quick" aria-labelledby="quick-h">
-        <h2 id="quick-h">자주 찾는 업무</h2>
-        <ul>
-          <li><a href="#" data-cl="1">이상현상 목격 신고</a></li>
-          <li><a href="#" data-cl="1">기억 처리 이의 신청</a></li>
-          <li><a href="#" data-cl="1">현장 요원 채용 공고</a></li>
-          <li><a href="#" data-cl="2">기록 공개 심의 청구</a></li>
-          <li><a href="#" data-cl="3">협력 기관 포털</a></li>
-        </ul>
-      </aside>
-    </div>
-  </section>
-
-  <section class="sec mission" aria-labelledby="mission-h">
-    <div class="wrap">
-      <div class="sec-head">
-        <h2 id="mission-h">기관 임무</h2>
-        <p>모든 요원은 임관 시 세 가지 원칙에 서약합니다.</p>
-      </div>
-      <div class="verbs">
-        <div class="verb"><span class="la">Intellige</span><span class="ko">이해하라</span><span class="gl">통제는 이해에서 시작된다. 모든 이상현상은 먼저 관찰하고 기록한다.</span></div>
-        <div class="verb"><span class="la">Contine</span><span class="ko">억제하라</span><span class="gl">이해할 수 없는 것은 가두고, 퍼지지 않게 막는다.</span></div>
-        <div class="verb"><span class="la">Serva</span><span class="ko">보존하라</span><span class="gl">세계의 일상을 지키고, 이상현상 또한 사라지지 않게 보존한다.</span></div>
-      </div>
-    </div>
-  </section>
-
-  <section class="sec" aria-label="공지와 기록">
-    <div class="wrap cols">
-      <div>
-        <div class="sec-head"><h2>공지 및 보도자료</h2></div>
-        <ul class="news">
-          <li><time datetime="2026-11-14">2026.11.14</time><div><span class="tag alert">경보</span><a href="#" data-cl="1">Site-07 주변 항공 통제 구역 확대 안내</a></div></li>
-          <li><time datetime="2026-11-09">2026.11.09</time><div><span class="tag">보도</span><a href="#" data-cl="1">북대서양 해역 신호 이상, 평가 등급 하향 조정</a></div></li>
-          <li><time datetime="2026-10-28">2026.10.28</time><div><span class="tag fix">정정</span><a href="#" data-cl="2">ACE-ARC-0412 열람 등급 정정 (CL-2 → CL-3)</a></div></li>
-          <li><time datetime="2026-10-21">2026.10.21</time><div><span class="tag">공지</span><a href="#" data-cl="1">2027년 상반기 현장 대응 요원 모집 공고</a></div></li>
-          <li><time datetime="2026-10-03">2026.10.03</time><div><span class="tag">보도</span><a href="#" data-cl="2">감사국 연례 격리 실태 보고서 요약본 공개</a></div></li>
-        </ul>
-        <a class="more" href="#" data-cl="1">전체 공지 보기 →</a>
-      </div>
-      <div>
-        <div class="sec-head"><h2>기록 보관소</h2><p>열람 가능 1 / 6</p></div>
-        <ul class="files">
-          <li class="file"><a href="#" data-cl="1"><span class="code">ACE-ADM-001</span><b>기관 개요</b><span class="seal-tag open">CL-1 열람</span></a></li>
-          <li class="file"><a href="#" data-cl="2"><span class="code">ACE-ARC-000</span><b>이상현상 기록</b><span class="seal-tag">CL-2 봉인</span></a></li>
-          <li class="file"><a href="#" data-cl="2"><span class="code">ACE-STD-010</span><b>위협 분류 체계</b><span class="seal-tag">CL-2 봉인</span></a></li>
-          <li class="file"><a href="#" data-cl="3"><span class="code">ACE-FAC-100</span><b>관할 시설</b><span class="seal-tag">CL-3 봉인</span></a></li>
-          <li class="file"><a href="#" data-cl="3"><span class="code">ACE-PER-200</span><b>부서와 인원</b><span class="seal-tag">CL-3 봉인</span></a></li>
-          <li class="file"><a href="#" data-cl="4"><span class="code">ACE-INC-900</span><b>사건 보고서</b><span class="seal-tag">CL-4 봉인</span></a></li>
-        </ul>
-      </div>
-    </div>
-  </section>
-
-  <footer class="foot">
-    <div class="totop"><div class="wrap"><button type="button" id="totop">맨 위로</button></div></div>
-    <div class="wrap fcols">
-      <div><h3>기관</h3><ul><li><a href="#" data-cl="1">기관 소개</a></li><li><a href="#" data-cl="2">조직도</a></li><li><a href="#" data-cl="3">국장실</a></li><li><a href="#" data-cl="2">연혁</a></li></ul></div>
-      <div><h3>업무</h3><ul><li><a href="#" data-cl="2">이상현상 기록</a></li><li><a href="#" data-cl="2">위협 분류</a></li><li><a href="#" data-cl="3">관할 시설</a></li><li><a href="#" data-cl="4">사건 보고서</a></li></ul></div>
-      <div><h3>참여</h3><ul><li><a href="#" data-cl="1">목격 신고</a></li><li><a href="#" data-cl="1">요원 모집</a></li><li><a href="#" data-cl="2">기록 공개 청구</a></li></ul></div>
-      <div class="contact"><h3>본부 상황실</h3><p>24시간 운영</p><p>전화 <b><span class="redact">███</span>-<span class="redact">███</span>-0001</b></p><p>Site-00 · 위치 비공개</p></div>
-    </div>
-    <div class="agency">
+  <main id="content">
+  <div id="home-view">
+    <section class="hero">
+      <svg class="mark" aria-hidden="true"><use href="#emblem"/></svg>
       <div class="wrap">
-        <div class="id"><svg aria-hidden="true"><use href="#emblem"/></svg><div>Anomaly Control and Evaluation Agency<small>INTELLIGE · CONTINE · SERVA</small></div></div>
-        <p>A.C.E.는 어떤 국가의 정부 기관도 아니며, 어떤 국가의 법률로도 해산되지 않습니다. 이 내부망의 모든 내용은 열람 등급에 따라 보호됩니다.</p>
-        <div class="agency-row">
-          <a href="#" data-cl="1">접근성</a><a href="#" data-cl="1">개인정보 처리방침</a><a href="#" data-cl="2">감사국</a><a href="#" data-cl="2">기록 공개 심의</a>
-          <button type="button" id="exit">정문으로 나가기</button>
+        <p class="eyebrow">Our Mission</p>
+        <h1>이상현상의 실체를 규명하고 통제합니다</h1>
+        <p class="lede">통제국은 전 세계에서 발생하는 이상현상의 관리와 통제를 담당하는 비공개 독립 기관입니다. 생체 반응이 확인된 모든 이상현상을 ‘개체’로 분류하여 평가하고 대응합니다.</p>
+        <div class="cta">
+          <a class="primary" href="#about">About A.C.E.</a>
+          <a href="#report">Report an Entity</a>
         </div>
       </div>
-    </div>
-  </footer>
-</main>
+    </section>
 
-<div class="toast" id="toast" role="status" hidden><b id="toast-h">열람 권한 부족</b><span id="toast-t"></span></div>
+    <nav class="tasks" aria-label="Top tasks">
+      <div class="wrap">
+        <ul>
+          <li><a href="#report"><b>Report an Entity</b><span>개체 목격 신고</span></a></li>
+          <li><a href="#entities"><b>Entity Classes</b><span>개체 등급 기준</span></a></li>
+          <li><a href="#agents"><b>Agent Ranks</b><span>요원 계급</span></a></li>
+          <li><a href="#records-requests"><b>Records Requests</b><span>기록 공개 청구</span></a></li>
+          <li><a href="#careers"><b>Join A.C.E.</b><span>요원 채용</span></a></li>
+        </ul>
+      </div>
+    </nav>
+
+    <section class="sec" id="about" data-title="기관 개요" aria-labelledby="about-h">
+      <div class="wrap">
+        <div class="sec-head"><h2 id="about-h">About A.C.E.<span class="sub-ko">기관 개요</span></h2></div>
+        <div class="about-grid">
+          <div>
+            <p class="lead">Anomaly Control and Evaluation Agency(이하 ‘통제국’)는 어느 국가에도 소속되지 않은 비공개 독립 기관으로서, 세계 각지에서 보고되는 이상현상의 관리 및 통제 업무를 수행하고 있습니다.</p>
+            <p class="lead">통제국은 조사를 통해 이상현상이 일시적인 현상에 그치지 않고 생체 반응을 동반하는 실재적 존재임을 확인하였습니다. 이에 따라 모든 이상현상을 ‘개체’로 규정하고, 등급 평가와 처리 절차에 따라 체계적으로 관리하고 있습니다.</p>
+            <dl class="facts">
+              <dt><small>Headquarters</small>미국 본부</dt><dd>펜실베이니아주 피츠버그 인근 산간 분지</dd>
+              <dt><small>Director</small>국장</dt><dd>S. Weiss</dd>
+              <dt><small>Motto</small>모토</dt><dd class="motto">Intellige. Contine. Serva.</dd>
+            </dl>
+          </div>
+          <div class="values">
+            <h3>Core Values · T.E.N.T.</h3>
+            <p>통제국의 모든 업무는 다음 네 가지 가치를 기준으로 수행됩니다.</p>
+            <ul>
+              <li><span class="ltr">T</span><div><b>Threshold</b><span>임계</span></div></li>
+              <li><span class="ltr">E</span><div><b>Evaluation</b><span>평가</span></div></li>
+              <li><span class="ltr">N</span><div><b>Neutralization</b><span>무력화</span></div></li>
+              <li><span class="ltr">T</span><div><b>Tactical Synergy</b><span>전술적 시너지</span></div></li>
+            </ul>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="sec" id="entities" data-title="개체 등급" aria-labelledby="ent-h">
+      <div class="wrap">
+        <div class="sec-head"><h2 id="ent-h">Entity Classification<span class="sub-ko">이상현상: 개체 등급</span></h2></div>
+        <p class="intro">개체는 일정한 형태를 갖지 않으며 아래 범주를 포함한 어떠한 양상으로도 발현될 수 있습니다. 통제국은 개체별 중요도(영향 범위)와 긴급도(위험성)를 평가하여 세 단계로 등급을 부여합니다.</p>
+        <div class="forms" aria-label="발현 범주"><span>공간</span><span>사물</span><span>생물</span><span>환경</span></div>
+        <ul class="classes">
+          <li class="c1">
+            <div class="cl"><b>1급</b><small>CLASS 1</small></div>
+            <dl><dt>중요도 (영향 범위)</dt><dd>높음</dd><dt>긴급도 (위험성)</dt><dd>높음</dd></dl>
+            <p class="act">확인 즉시 대응에 착수합니다. 요원 2명 이상의 투입을 권장합니다.</p>
+          </li>
+          <li class="c2">
+            <div class="cl"><b>2급</b><small>CLASS 2</small></div>
+            <dl><dt>중요도 · 긴급도</dt><dd>어느 한 항목이 보통 이상</dd></dl>
+            <p class="act">요원 1명 이상을 현장에 파견합니다.</p>
+          </li>
+          <li class="c3">
+            <div class="cl"><b>3급</b><small>CLASS 3</small></div>
+            <dl><dt>중요도 (영향 범위)</dt><dd>낮음</dd><dt>긴급도 (위험성)</dt><dd>낮음</dd></dl>
+            <p class="act">자연 소멸 여부를 관찰하거나 우선순위에 따라 순차적으로 처리합니다.</p>
+          </li>
+        </ul>
+      </div>
+    </section>
+
+    <section class="sec" id="agents" data-title="요원 계급" aria-labelledby="agt-h">
+      <div class="wrap">
+        <div class="sec-head"><h2 id="agt-h">Agent Ranks<span class="sub-ko">요원 계급</span></h2></div>
+        <p class="order">CHAIN OF COMMAND <b>A → K → J</b> · Q급은 지휘 체계와 별도로 운영</p>
+        <div class="ranks">
+          <ol class="chain">
+            <li class="rank"><span class="badge">A</span><div><h3>1급 개체 대응 및 광역 재해 통제 총괄</h3><p>자격: 1급 개체 단독 처리 실적 3회 이상 · 전체 요원의 1% 미만</p></div></li>
+            <li class="rank"><span class="badge">K</span><div><h3>1급 개체 대응 지원 및 2급 개체 현장 지휘</h3><p>자격: 2급 개체 처리 성공률 95% 이상</p></div></li>
+            <li class="rank"><span class="badge">J</span><div><h3>3급 개체 처리 및 상급 요원 현장 지원</h3><p>자격: 기본 훈련 과정 이수</p></div></li>
+          </ol>
+          <div class="qbox">
+            <div class="rank"><span class="badge">Q</span><div><h3>2급 개체 대응 및 현장 정밀 분석</h3><p>구성: 심리·생체·물리 등 전문 분야 학위 또는 특수 면허 보유자 중심</p></div></div>
+            <p class="why">Q급은 현장 정밀 분석을 전담하는 전문 직군으로, A·K·J 지휘 체계와 별도로 운영됩니다.</p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="sec" id="protocols" data-title="개체 처리 방법" aria-labelledby="pro-h">
+      <div class="wrap">
+        <div class="sec-head"><h2 id="pro-h">Response Protocols<span class="sub-ko">개체 처리 방법</span></h2></div>
+        <ol class="protocols">
+          <li><span class="no">01</span><h3>파괴형<small>DESTROY</small></h3><p>개체의 핵을 파괴하여 개체를 소멸시키는 방식입니다. 핵은 개체 내부의 어떠한 사물로도 존재할 수 있으므로, 처리에 앞서 정확한 식별이 필요합니다.</p></li>
+          <li><span class="no">02</span><h3>격리형<small>CONTAIN</small></h3><p>핵을 식별할 수 없거나 핵 파괴 시 2차 피해가 우려되는 경우에 적용합니다. 격리 장치를 설치하여 개체의 활동 범위를 영구적으로 제한합니다.</p><p class="note">※ 격리 장치의 규격은 Q급 요원의 분석 결과를 바탕으로 결정됩니다.</p></li>
+          <li><span class="no">03</span><h3>교화형<small>REFORM</small></h3><p>지성이 확인된 개체에 한하여 거래·협력 등을 통해 우호 관계를 구축하는 방식입니다. 교화된 개체는 통제국 자산으로 편입될 수 있습니다.</p><span class="warn">일반적으로 권장하지 않음 · 개체에 의한 역이용 위험</span></li>
+        </ol>
+      </div>
+    </section>
+
+    <section class="sec" id="news" data-title="공지와 문서" aria-label="Notices and documents">
+      <div class="wrap cols">
+        <div>
+          <div class="sec-head"><h2>Notices</h2><a href="#notices">View all</a></div>
+          <ul class="press">
+            <li><a href="#notice-1">J급 기본 훈련 과정 수료 및 임용 안내</a><time datetime="2026-11-14">Nov. 14, 2026</time></li>
+            <li><a href="#notice-2">격리 장치 규격 결정 절차 개정 안내</a><time datetime="2026-11-03">Nov. 3, 2026</time></li>
+            <li><a href="#notice-3">교화형 처리 관련 지침 재안내</a><time datetime="2026-10-21">Oct. 21, 2026</time></li>
+            <li><a href="#notice-4">미국 본부 시설 정기 점검 일정</a><time datetime="2026-10-06">Oct. 6, 2026</time></li>
+          </ul>
+        </div>
+        <div>
+          <div class="sec-head"><h2>Reading Room</h2><span class="note">Access: <span id="access">Guest</span></span></div>
+          <ul class="records">
+            <li><a href="#about"><span><small>ADMIN</small>기관 개요</span><span class="lvl ok">Public</span></a></li>
+            <li><a href="#entities"><span><small>STANDARD</small>개체 등급 기준</span><span class="lvl ok">Public</span></a></li>
+            <li><a href="#agents"><span><small>PERSONNEL</small>요원 계급 체계</span><span class="lvl ok">Public</span></a></li>
+            <li><a href="#protocols"><span><small>PROTOCOL</small>개체 처리 방법</span><span class="lvl ok">Public</span></a></li>
+            <li><a href="#performance" data-rank="K" data-title="연례 성과 보고서"><span><small>REPORT</small>연례 성과 보고서</span><span class="lvl">K급 이상</span></a></li>
+            <li><a href="#containment-specs" data-rank="Q" data-title="격리 장치 규격"><span><small>TECHNICAL</small>격리 장치 규격</span><span class="lvl">Q급 전용</span></a></li>
+            <li><a href="#class1-records" data-rank="A" data-title="1급 개체 처리 기록"><span><small>RECORDS</small>1급 개체 처리 기록</span><span class="lvl">A급</span></a></li>
+          </ul>
+        </div>
+      </div>
+    </section>
+
+    <section class="sec" id="tip" data-title="개체 목격 신고 안내" aria-labelledby="tip-h">
+      <div class="wrap">
+        <div class="tip">
+          <div>
+            <p class="eyebrow">Tip Line</p>
+            <h2 id="tip-h">이상현상을 목격하셨습니까?</h2>
+            <p>개체는 공간·사물·생물·환경 등 다양한 형태로 나타날 수 있습니다. 의심되는 현상을 발견하신 경우 직접 접촉하지 마시고 통제국에 신고하여 주시기 바랍니다. 신고는 연중무휴 24시간 접수합니다.</p>
+          </div>
+          <div class="line">
+            <span class="num"><span class="redact">███</span>-<span class="redact">███</span>-0001 · 24/7</span>
+            <a class="btn-tip" href="#report">Submit a Tip</a>
+          </div>
+        </div>
+      </div>
+    </section>
+  </div>
+
+  <!-- ---------- sub pages ---------- -->
+  <article class="view" data-view="report" data-title="개체 목격 신고" hidden>
+    <div class="wrap">
+      <nav class="crumbs" aria-label="Breadcrumb"><a href="#lobby">Home</a> › Report an Entity</nav>
+      <h1>Report an Entity<span class="sub-ko">개체 목격 신고</span></h1>
+      <p class="lead">개체로 의심되는 현상을 발견하신 경우 아래 양식으로 신고하여 주시기 바랍니다. 인명 피해가 발생했거나 현상이 확산되고 있다면 양식 대신 상황실(24시간)로 즉시 연락해 주십시오.</p>
+      <div class="safety">
+        <h2>신고 전 꼭 지켜 주십시오</h2>
+        <ul>
+          <li>현상에 다가가거나 손을 대지 마십시오.</li>
+          <li>주변 사람을 안전한 거리로 이동시키십시오.</li>
+          <li>촬영한 사진이나 영상을 온라인에 게시하지 마십시오.</li>
+          <li>현장을 벗어난 뒤에는 다시 들어가지 마십시오.</li>
+        </ul>
+      </div>
+      <form class="form" id="report-form" novalidate>
+        <div class="f"><label for="r-when">목격 일시</label><input type="datetime-local" id="r-when"></div>
+        <div class="f"><label for="r-where">목격 장소 <span class="req">*</span><span class="hint">주소나 주변 건물 등 위치를 알 수 있는 정보를 적어 주십시오.</span></label><input type="text" id="r-where" maxlength="120"></div>
+        <div class="f"><label for="r-type">발현 범주<span class="hint">가장 가까운 항목을 고르십시오. 판단하기 어렵다면 ‘모름’을 선택하십시오.</span></label>
+          <select id="r-type"><option>모름</option><option>공간</option><option>사물</option><option>생물</option><option>환경</option></select></div>
+        <div class="f"><label for="r-desc">현상 설명 <span class="req">*</span><span class="hint">무엇을 보고 들었는지, 시간에 따라 어떻게 변했는지 적어 주십시오.</span></label><textarea id="r-desc" maxlength="2000"></textarea></div>
+        <fieldset class="f"><legend>인명 피해 여부</legend>
+          <div class="radios"><label><input type="radio" name="r-harm" id="r-harm-y" value="있음">있음</label><label><input type="radio" name="r-harm" id="r-harm-n" value="없음">없음</label><label><input type="radio" name="r-harm" id="r-harm-u" value="모름" checked>모름</label></div>
+        </fieldset>
+        <div class="f"><label for="r-contact">연락처 (선택)<span class="hint">추가 확인이 필요할 때만 사용합니다. 익명으로도 신고할 수 있습니다.</span></label><input type="text" id="r-contact" maxlength="60"></div>
+        <p class="err" id="r-error" role="alert" hidden></p>
+        <button type="submit">Submit Report</button>
+      </form>
+      <div class="receipt" id="receipt" hidden>
+        <h2>신고가 접수되었습니다</h2>
+        <span class="no" id="r-num">TIP-00000000-0000</span>
+        <p>접수된 내용은 개체 등급 평가를 거쳐 담당 요원에게 배정됩니다. 추가 확인이 필요한 경우 기재하신 연락처로 연락드립니다.</p>
+        <p>현장에는 다시 접근하지 마십시오.</p>
+        <button type="button" id="r-new">새 신고 작성</button>
+      </div>
+    </div>
+  </article>
+
+  <article class="view" data-view="careers" data-title="요원 채용" hidden>
+    <div class="wrap">
+      <nav class="crumbs" aria-label="Breadcrumb"><a href="#lobby">Home</a> › Careers</nav>
+      <h1>Careers<span class="sub-ko">요원 채용</span></h1>
+      <p class="lead">통제국은 개체로부터 세계의 일상을 지킬 요원을 상시 모집하고 있습니다. 현장 요원은 J급으로 임용된 뒤 처리 실적에 따라 승급하며, 전문 분야 학위나 특수 면허를 보유한 지원자는 Q급 분석 요원으로 별도 임용될 수 있습니다.</p>
+      <div class="tracks">
+        <div class="track">
+          <span class="rk">FIELD AGENT · J급 임용</span>
+          <h3>현장 요원</h3>
+          <dl>
+            <dt>담당 업무</dt><dd>3급 개체 처리 및 상급 요원 현장 지원</dd>
+            <dt>K급 승급</dt><dd>2급 개체 처리 성공률 95% 이상</dd>
+            <dt>A급 승급</dt><dd>1급 개체 단독 처리 실적 3회 이상</dd>
+          </dl>
+        </div>
+        <div class="track">
+          <span class="rk">ANALYST · Q급 임용</span>
+          <h3>분석 요원</h3>
+          <dl>
+            <dt>담당 업무</dt><dd>2급 개체 대응 및 현장 정밀 분석, 격리 장치 규격 결정</dd>
+            <dt>우대 사항</dt><dd>심리·생체·물리 등 전문 분야 학위 또는 특수 면허</dd>
+            <dt>지휘 체계</dt><dd>A·K·J 지휘 체계와 별도 운영</dd>
+          </dl>
+        </div>
+      </div>
+      <h2>채용 절차</h2>
+      <ol class="process">
+        <li><b>지원서 검토</b>경력과 전문 분야 확인</li>
+        <li><b>적성·심리 평가</b>현장 대응 적합성 판단</li>
+        <li><b>신원 조사</b>비공개 기관 근무 적격 여부</li>
+        <li><b>기본 훈련 과정</b>개체 대응 기초 훈련</li>
+        <li><b>임용 및 배치</b>J급 또는 Q급으로 임용</li>
+      </ol>
+      <h2>공통 자격 요건</h2>
+      <div class="prose">
+        <ul>
+          <li>국적 제한은 없습니다. 통제국은 어느 국가에도 소속되지 않습니다.</li>
+          <li>신원 조사와 근무 중 비밀 유지 서약에 동의해야 합니다.</li>
+          <li>임용 후 배치되는 근무지와 현장 출동 요청에 응할 수 있어야 합니다.</li>
+        </ul>
+        <p>지원서는 공개 채널로 받지 않습니다. 채용에 관심이 있으시면 채용 문의 창구로 연락해 주십시오. 담당자가 절차를 개별 안내합니다.</p>
+      </div>
+      <p style="margin-top:24px"><a class="btn-link" href="#contact">채용 문의하기</a></p>
+    </div>
+  </article>
+
+  <article class="view" data-view="contact" data-title="연락처" hidden>
+    <div class="wrap">
+      <nav class="crumbs" aria-label="Breadcrumb"><a href="#lobby">Home</a> › Contact Us</nav>
+      <h1>Contact Us<span class="sub-ko">연락처</span></h1>
+      <p class="lead">목적에 맞는 창구로 연락해 주십시오. 통제국은 방문 상담을 운영하지 않으며, 본부 출입은 사전 승인된 인원에 한합니다.</p>
+      <div class="contacts">
+        <div class="contact"><small>Operations Center · 24/7</small><b>상황실</b><p class="num"><span class="redact">███</span>-<span class="redact">███</span>-0001</p><p>개체 목격 신고와 긴급 상황을 연중무휴 접수합니다.</p></div>
+        <div class="contact"><small>U.S. Headquarters</small><b>미국 본부</b><p>펜실베이니아주 피츠버그 인근</p><p>보안상 세부 위치는 공개하지 않습니다.</p></div>
+        <div class="contact"><small>Recruitment</small><b>채용 문의</b><p class="num"><span class="redact">███</span>-<span class="redact">███</span>-0020</p><p>평일 09:00–18:00 (EST)</p></div>
+        <div class="contact"><small>Records Requests</small><b>기록 공개 청구</b><p>청구 절차와 공개 범위를 먼저 확인해 주십시오.</p><p><a href="#records-requests" style="text-decoration:underline;text-decoration-color:var(--red)">청구 안내 보기</a></p></div>
+        <div class="contact"><small>Partner Agencies</small><b>협력 기관 창구</b><p>승인된 협력 기관만 이용할 수 있는 전용 창구입니다. 접속 정보는 승인 시 별도로 안내합니다.</p></div>
+        <div class="contact"><small>General Inquiries</small><b>일반 문의</b><p class="num"><span class="redact">███</span>-<span class="redact">███</span>-0040</p><p>웹사이트 이용, 접근성, 개인정보 관련 문의</p></div>
+      </div>
+    </div>
+  </article>
+
+  <article class="view" data-view="notices" data-title="공지 목록" hidden>
+    <div class="wrap">
+      <nav class="crumbs" aria-label="Breadcrumb"><a href="#lobby">Home</a> › Notices</nav>
+      <h1>Notices<span class="sub-ko">공지</span></h1>
+      <p class="lead">통제국의 운영과 절차에 관한 공지입니다.</p>
+      <ul class="press" style="max-width:780px">
+        <li><a href="#notice-1">J급 기본 훈련 과정 수료 및 임용 안내</a><time datetime="2026-11-14">Nov. 14, 2026</time></li>
+        <li><a href="#notice-2">격리 장치 규격 결정 절차 개정 안내</a><time datetime="2026-11-03">Nov. 3, 2026</time></li>
+        <li><a href="#notice-3">교화형 처리 관련 지침 재안내</a><time datetime="2026-10-21">Oct. 21, 2026</time></li>
+        <li><a href="#notice-4">미국 본부 시설 정기 점검 일정</a><time datetime="2026-10-06">Oct. 6, 2026</time></li>
+        <li><a href="#notice-5">개체 목격 신고 양식 개편 안내</a><time datetime="2026-09-22">Sep. 22, 2026</time></li>
+        <li><a href="#notice-6">2027년 요원 채용 일정 안내</a><time datetime="2026-09-08">Sep. 8, 2026</time></li>
+      </ul>
+    </div>
+  </article>
+
+  <article class="view" data-view="notice-1" data-title="J급 기본 훈련 과정 수료 및 임용 안내" hidden>
+    <div class="wrap">
+      <nav class="crumbs" aria-label="Breadcrumb"><a href="#lobby">Home</a> › <a href="#notices">Notices</a></nav>
+      <p class="meta-line"><span class="tag">PERSONNEL</span><time datetime="2026-11-14">Nov. 14, 2026</time></p>
+      <h1>J급 기본 훈련 과정 수료 및 임용 안내</h1>
+      <div class="prose" style="margin-top:24px">
+        <p>2026년 하반기 기본 훈련 과정이 종료되었습니다. 과정을 수료한 인원은 J급 요원으로 임용되어 각 현장에 배치됩니다.</p>
+        <p>임용된 요원은 3급 개체 처리와 상급 요원 현장 지원 업무를 맡게 됩니다. 수료자 명단은 요원 신원 보호를 위해 공개하지 않으며, 배치 결과는 개별 통보합니다.</p>
+      </div>
+      <p class="back"><a href="#notices">← Back to Notices</a></p>
+    </div>
+  </article>
+
+  <article class="view" data-view="notice-2" data-title="격리 장치 규격 결정 절차 개정 안내" hidden>
+    <div class="wrap">
+      <nav class="crumbs" aria-label="Breadcrumb"><a href="#lobby">Home</a> › <a href="#notices">Notices</a></nav>
+      <p class="meta-line"><span class="tag">PROTOCOL</span><time datetime="2026-11-03">Nov. 3, 2026</time></p>
+      <h1>격리 장치 규격 결정 절차 개정 안내</h1>
+      <div class="prose" style="margin-top:24px">
+        <p>격리형 처리에 사용하는 격리 장치의 규격 결정 절차를 일부 개정하였습니다.</p>
+        <ul>
+          <li>모든 격리 장치는 설치 전 Q급 요원의 현장 분석 결과를 반영하여 규격을 확정합니다.</li>
+          <li>설치 이후에도 정기 재분석을 실시하며, 개체의 활동 양상이 달라진 경우 규격을 조정합니다.</li>
+        </ul>
+        <p>세부 규격 문서는 Q급 요원에 한하여 열람할 수 있습니다.</p>
+      </div>
+      <p class="back"><a href="#notices">← Back to Notices</a></p>
+    </div>
+  </article>
+
+  <article class="view" data-view="notice-3" data-title="교화형 처리 관련 지침 재안내" hidden>
+    <div class="wrap">
+      <nav class="crumbs" aria-label="Breadcrumb"><a href="#lobby">Home</a> › <a href="#notices">Notices</a></nav>
+      <p class="meta-line"><span class="tag">PROTOCOL</span><time datetime="2026-10-21">Oct. 21, 2026</time></p>
+      <h1>교화형 처리 관련 지침 재안내</h1>
+      <div class="prose" style="margin-top:24px">
+        <p>교화형 처리는 지성이 확인된 개체에 한하여 제한적으로 적용하는 방식입니다. 교화 과정에서 개체에 의해 역이용될 위험이 있으므로 일반적으로 권장하지 않습니다.</p>
+        <p>현장 요원은 개체와의 거래나 협력을 단독으로 시도해서는 안 되며, 반드시 상위 계급의 승인을 받아야 합니다. 교화가 완료된 개체를 통제국 자산으로 편입하는 경우에도 별도 심사를 거칩니다.</p>
+      </div>
+      <p class="back"><a href="#notices">← Back to Notices</a></p>
+    </div>
+  </article>
+
+  <article class="view" data-view="notice-4" data-title="미국 본부 시설 정기 점검 일정" hidden>
+    <div class="wrap">
+      <nav class="crumbs" aria-label="Breadcrumb"><a href="#lobby">Home</a> › <a href="#notices">Notices</a></nav>
+      <p class="meta-line"><span class="tag">FACILITIES</span><time datetime="2026-10-06">Oct. 6, 2026</time></p>
+      <h1>미국 본부 시설 정기 점검 일정</h1>
+      <div class="prose" style="margin-top:24px">
+        <p>미국 본부 시설의 정기 점검을 2026년 10월 19일(월)부터 23일(금)까지 실시합니다.</p>
+        <p>점검 기간에도 상황실은 정상 운영되며, 개체 목격 신고 접수에는 영향이 없습니다. 일부 내부 시스템은 일시적으로 이용이 제한될 수 있습니다.</p>
+      </div>
+      <p class="back"><a href="#notices">← Back to Notices</a></p>
+    </div>
+  </article>
+
+  <article class="view" data-view="notice-5" data-title="개체 목격 신고 양식 개편 안내" hidden>
+    <div class="wrap">
+      <nav class="crumbs" aria-label="Breadcrumb"><a href="#lobby">Home</a> › <a href="#notices">Notices</a></nav>
+      <p class="meta-line"><span class="tag">SERVICE</span><time datetime="2026-09-22">Sep. 22, 2026</time></p>
+      <h1>개체 목격 신고 양식 개편 안내</h1>
+      <div class="prose" style="margin-top:24px">
+        <p>온라인 신고 양식에 발현 범주(공간·사물·생물·환경) 선택 항목과 인명 피해 여부 항목을 추가했습니다. 입력하신 정보는 개체 등급 평가와 요원 배정에 활용됩니다.</p>
+        <p>범주를 판단하기 어려운 경우 ‘모름’을 선택하셔도 신고가 정상적으로 접수됩니다.</p>
+        <p><a href="#report" style="text-decoration:underline;text-decoration-color:var(--red)">신고 양식으로 이동</a></p>
+      </div>
+      <p class="back"><a href="#notices">← Back to Notices</a></p>
+    </div>
+  </article>
+
+  <article class="view" data-view="notice-6" data-title="2027년 요원 채용 일정 안내" hidden>
+    <div class="wrap">
+      <nav class="crumbs" aria-label="Breadcrumb"><a href="#lobby">Home</a> › <a href="#notices">Notices</a></nav>
+      <p class="meta-line"><span class="tag">CAREERS</span><time datetime="2026-09-08">Sep. 8, 2026</time></p>
+      <h1>2027년 요원 채용 일정 안내</h1>
+      <div class="prose" style="margin-top:24px">
+        <p>2027년 현장 요원과 분석 요원 채용은 연중 상시로 진행합니다. 기본 훈련 과정은 상반기와 하반기에 각각 한 차례 운영합니다.</p>
+        <p>지원 절차와 자격 요건은 채용 안내 페이지에서 확인해 주시기 바랍니다.</p>
+        <p><a href="#careers" style="text-decoration:underline;text-decoration-color:var(--red)">채용 안내 보기</a></p>
+      </div>
+      <p class="back"><a href="#notices">← Back to Notices</a></p>
+    </div>
+  </article>
+
+  <article class="view" data-view="records-requests" data-title="기록 공개 청구" hidden>
+    <div class="wrap">
+      <nav class="crumbs" aria-label="Breadcrumb"><a href="#lobby">Home</a> › Records Requests</nav>
+      <h1>Records Requests<span class="sub-ko">기록 공개 청구</span></h1>
+      <p class="lead">통제국이 보유한 기록의 공개를 청구할 수 있습니다. 다만 기록 대부분이 개체 정보와 요원 신원을 담고 있어, 청구인의 권한에 따라 공개 범위가 제한됩니다.</p>
+      <h2>권한별 공개 범위</h2>
+      <div class="tbl"><table>
+        <thead><tr><th>열람 권한</th><th>공개 대상</th></tr></thead>
+        <tbody>
+          <tr><td>방문자</td><td>기관 개요, 개체 등급 기준, 요원 계급 체계, 개체 처리 방법, 공지</td></tr>
+          <tr><td>K급 이상</td><td>연례 성과 보고서</td></tr>
+          <tr><td>Q급</td><td>격리 장치 규격</td></tr>
+          <tr><td>A급</td><td>1급 개체 처리 기록</td></tr>
+        </tbody>
+      </table></div>
+      <h2>처리 절차</h2>
+      <ol class="process" style="grid-template-columns:repeat(3,minmax(0,1fr))">
+        <li><b>청구서 제출</b>기록 공개 창구로 접수</li>
+        <li><b>공개 여부 심사</b>접수일로부터 20일 이내</li>
+        <li><b>결과 통보</b>공개, 부분 공개, 비공개 중 하나로 결정</li>
+      </ol>
+      <h2>비공개 사유</h2>
+      <div class="prose"><ul>
+        <li>개체의 위치나 핵에 관한 정보로, 공개 시 2차 피해가 우려되는 경우</li>
+        <li>요원의 신원이 드러날 수 있는 경우</li>
+        <li>격리 장치 규격 등 보안 유지가 필요한 경우</li>
+        <li>처리가 진행 중인 개체에 관한 경우</li>
+      </ul></div>
+      <p style="margin-top:28px"><a class="btn-link" href="#contact">청구 창구 확인하기</a></p>
+    </div>
+  </article>
+
+  <article class="view" data-view="accessibility" data-title="웹 접근성" hidden>
+    <div class="wrap">
+      <nav class="crumbs" aria-label="Breadcrumb"><a href="#lobby">Home</a> › Accessibility Support</nav>
+      <h1>Accessibility Support<span class="sub-ko">웹 접근성</span></h1>
+      <p class="lead">통제국은 이용자의 장애 여부나 이용 환경과 관계없이 누구나 이 웹사이트를 이용할 수 있도록 노력하고 있습니다.</p>
+      <div class="prose"><ul>
+        <li>키보드만으로 모든 메뉴, 링크, 신고 양식을 이용할 수 있습니다.</li>
+        <li>각 페이지 맨 앞에 ‘Skip to main content’ 링크를 두어 반복되는 메뉴를 건너뛸 수 있습니다.</li>
+        <li>화면 낭독 프로그램이 읽을 수 있도록 제목 구조와 대체 텍스트를 제공합니다.</li>
+        <li>본문 글자와 배경의 명도 대비를 충분히 확보했습니다.</li>
+        <li>운영체제에서 ‘동작 줄이기’를 설정하면 출입문 애니메이션이 최소화됩니다.</li>
+      </ul>
+      <p>이용 중 불편한 점이 있으면 연락처 페이지의 일반 문의 창구로 알려 주시기 바랍니다.</p></div>
+    </div>
+  </article>
+
+  <article class="view" data-view="privacy" data-title="개인정보 처리방침" hidden>
+    <div class="wrap">
+      <nav class="crumbs" aria-label="Breadcrumb"><a href="#lobby">Home</a> › Privacy Policy</nav>
+      <h1>Privacy Policy<span class="sub-ko">개인정보 처리방침</span></h1>
+      <p class="lead">통제국은 이 웹사이트를 통해 처리하는 개인정보를 다음과 같이 관리합니다. 시행일: 2026년 9월 30일</p>
+      <div class="prose">
+        <h2>1. 처리하는 개인정보</h2>
+        <ul><li>개체 목격 신고 시 입력한 목격 정보와 연락처(선택)</li><li>사이트 이용 기록: 접속 시각, 열람한 문서, 체류 시간</li></ul>
+        <h2>2. 이용 목적</h2>
+        <ul><li>개체 등급 평가와 요원 배정</li><li>신고 내용 확인을 위한 신고자 연락</li><li>보안 점검과 무단 접근 차단</li></ul>
+        <h2>3. 보유 기간</h2>
+        <ul><li>신고 정보: 해당 개체의 처리가 종료된 날부터 5년</li><li>이용 기록: 1년</li></ul>
+        <h2>4. 제3자 제공</h2>
+        <p>통제국은 어느 국가 기관에도 개인정보를 제공하지 않습니다. 다만 개체로 인한 인명 피해를 막기 위해 긴급히 필요한 경우에는 예외로 합니다.</p>
+        <h2>5. 정보주체의 권리</h2>
+        <p>본인의 정보에 대한 열람, 정정, 삭제를 요청할 수 있습니다. 처리가 진행 중인 개체와 관련된 정보는 요청이 제한될 수 있습니다.</p>
+        <h2>6. 문의</h2>
+        <p>개인정보 관련 문의는 <a href="#contact" style="text-decoration:underline;text-decoration-color:var(--red)">연락처</a> 페이지의 일반 문의 창구를 이용해 주십시오.</p>
+      </div>
+    </div>
+  </article>
+
+  <article class="view" data-view="search" data-title="검색 결과" hidden>
+    <div class="wrap">
+      <nav class="crumbs" aria-label="Breadcrumb"><a href="#lobby">Home</a> › Search</nav>
+      <h1>Search Results<span class="sub-ko" id="s-sum">검색어를 입력하세요.</span></h1>
+      <ul class="results" id="s-list" style="margin-top:28px"></ul>
+    </div>
+  </article>
+
+  <article class="view" data-view="performance" data-rank="K" data-title="연례 성과 보고서" hidden>
+    <div class="wrap">
+      <nav class="crumbs" aria-label="Breadcrumb"><a href="#lobby">Home</a> › Reading Room</nav>
+      <span class="classified">RESTRICTED · K급 이상</span>
+      <h1>Performance Report FY2026<span class="sub-ko">연례 성과 보고서 요약</span></h1>
+      <p class="lead">2025년 10월부터 2026년 9월까지 통제국이 처리한 개체 현황입니다.</p>
+      <div class="tiles">
+        <div class="tile"><small>처리 완료 개체</small><b>1,284</b><span>1급 37 · 2급 412 · 3급 835</span></div>
+        <div class="tile"><small>2차 피해 발생</small><b>9건</b><span>전년 대비 4건 감소</span></div>
+        <div class="tile"><small>신규 격리 장치 설치</small><b>146기</b><span>정기 재분석 대상 포함</span></div>
+      </div>
+      <h2>처리 방법별 현황</h2>
+      <div class="tbl"><table>
+        <thead><tr><th>처리 방법</th><th>건수</th><th>비율</th></tr></thead>
+        <tbody>
+          <tr><td>파괴형</td><td class="num">783</td><td class="num">61.0%</td></tr>
+          <tr><td>격리형</td><td class="num">462</td><td class="num">36.0%</td></tr>
+          <tr><td>교화형</td><td class="num">39</td><td class="num">3.0%</td></tr>
+        </tbody>
+      </table></div>
+    </div>
+  </article>
+
+  <article class="view" data-view="containment-specs" data-rank="Q" data-title="격리 장치 규격" hidden>
+    <div class="wrap">
+      <nav class="crumbs" aria-label="Breadcrumb"><a href="#lobby">Home</a> › Reading Room</nav>
+      <span class="classified">RESTRICTED · Q급 전용</span>
+      <h1>Containment Device Specifications<span class="sub-ko">격리 장치 규격 기준</span></h1>
+      <p class="lead">격리 장치의 기본 유형입니다. 실제 규격은 현장 분석 결과에 따라 개체별로 확정합니다.</p>
+      <div class="tbl"><table>
+        <thead><tr><th>발현 범주</th><th>장치 유형</th><th>규격 결정 요소</th><th>재분석 주기</th></tr></thead>
+        <tbody>
+          <tr><td>공간</td><td>경계 봉인형</td><td>개체 영향 반경, 출입 지점 수</td><td class="num">90일</td></tr>
+          <tr><td>사물</td><td>밀폐 보관형</td><td>핵 후보 사물의 수와 크기</td><td class="num">180일</td></tr>
+          <tr><td>생물</td><td>생체 반응 차단 격실형</td><td>생체 반응 강도, 이동 속도</td><td class="num">30일</td></tr>
+          <tr><td>환경</td><td>광역 차폐형</td><td>확산 범위, 기상 조건</td><td class="num">60일</td></tr>
+        </tbody>
+      </table></div>
+    </div>
+  </article>
+
+  <article class="view" data-view="class1-records" data-rank="A" data-title="1급 개체 처리 기록" hidden>
+    <div class="wrap">
+      <nav class="crumbs" aria-label="Breadcrumb"><a href="#lobby">Home</a> › Reading Room</nav>
+      <span class="classified">CLASSIFIED · A급</span>
+      <h1>Class 1 Entity Records<span class="sub-ko">1급 개체 처리 기록 (최근)</span></h1>
+      <p class="lead">담당 요원과 세부 위치는 기록에서 삭제되었습니다.</p>
+      <div class="tbl"><table>
+        <thead><tr><th>기록 번호</th><th>발현 범주</th><th>처리 방법</th><th>상태</th><th>처리일</th></tr></thead>
+        <tbody>
+          <tr><td class="num">E1-2026-037</td><td>환경</td><td>격리형</td><td>격리 유지</td><td class="num">Oct. 28, 2026</td></tr>
+          <tr><td class="num">E1-2026-036</td><td>공간</td><td>파괴형</td><td>소멸 확인</td><td class="num">Oct. 11, 2026</td></tr>
+          <tr><td class="num">E1-2026-035</td><td>생물</td><td>파괴형</td><td>소멸 확인</td><td class="num">Sep. 30, 2026</td></tr>
+          <tr><td class="num">E1-2026-034</td><td>사물</td><td>교화형</td><td>자산 편입 심사 중</td><td class="num">Sep. 14, 2026</td></tr>
+          <tr><td class="num">E1-2026-033</td><td>환경</td><td>격리형</td><td>재분석 대기</td><td class="num">Aug. 29, 2026</td></tr>
+        </tbody>
+      </table></div>
+    </div>
+  </article>
+  </main>
+
+  <footer class="footer">
+    <div class="totop"><div class="wrap"><button type="button" id="totop">Return to top</button></div></div>
+    <div class="fnav">
+      <div class="wrap">
+        <ul>
+          <li><a href="#about">About</a></li>
+          <li><a href="#entities">Entities</a></li>
+          <li><a href="#agents">Agents</a></li>
+          <li><a href="#protocols">Protocols</a></li>
+          <li><a href="#notices">News</a></li>
+          <li><a href="#careers">Careers</a></li>
+          <li><a href="#contact">Contact</a></li>
+        </ul>
+        <span class="ops">U.S. Headquarters · Pittsburgh, PA · <b><span class="redact">███</span>-<span class="redact">███</span>-0001</b></span>
+      </div>
+    </div>
+    <section class="identifier" aria-label="Agency identifier">
+      <div class="wrap">
+        <div class="ident-top"><svg aria-hidden="true"><use href="#emblem"/></svg><div><small>ace.int</small><span>An official website of the Anomaly Control and Evaluation Agency</span></div></div>
+        <ul class="req">
+          <li><a href="#about">About A.C.E.</a></li>
+          <li><a href="#accessibility">Accessibility support</a></li>
+          <li><a href="#records-requests">Records requests</a></li>
+          <li><a href="#performance" data-rank="K" data-title="연례 성과 보고서">Performance reports</a></li>
+          <li><a href="#privacy">Privacy policy</a></li>
+        </ul>
+        <div class="ident-bottom">
+          <p>Looking for government information? A.C.E. answers to no government.</p>
+          <button type="button" id="exit">Exit through Main Entrance</button>
+        </div>
+      </div>
+    </section>
+  </footer>
+</div>
+
+<div class="glitch-layer" id="glitch" hidden aria-hidden="true"><canvas id="noise"></canvas><div class="scan"></div><div class="vignette"></div><div class="tear" id="tear"></div></div>
+<div class="sec-alert" id="sec-alert" role="alertdialog" aria-modal="true" aria-labelledby="sa-title" hidden>
+  <div class="sa-box">
+    <div class="sa-bar"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 1.5 15 14.5H1z" fill="none" stroke="#fff" stroke-width="1.6"/><path d="M8 6v4M8 11.6v1" stroke="#fff" stroke-width="1.6"/></svg>SECURITY ALERT · 보안 경고</div>
+    <div class="sa-body">
+      <div class="sa-title gtext" id="sa-title" data-text="ACCESS VIOLATION">ACCESS VIOLATION</div>
+      <div class="sa-code">INCIDENT 0x4D494C414E · SESSION TERMINATED</div>
+      <div class="sa-lines" id="sa-lines" aria-live="assertive"></div>
+      <div class="sa-count" id="sa-count" hidden>주 출입구로 이동합니다 · <b id="sa-n">3</b></div>
+    </div>
+  </div>
+</div>
+<div class="blackout" id="blackout" hidden></div>
+
+<div class="toast" id="toast" role="status" hidden><b id="toast-h"></b><span id="toast-t"></span></div>
 
 <script>
 (function () {
   const $ = (id) => document.getElementById(id);
-  const gate = $('gate'), lobby = $('lobby'), form = $('console');
+  const gate = $('gate'), lobby = $('lobby');
   const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
   let timers = [];
+  const later = (fn, ms) => timers.push(setTimeout(fn, ms));
+  const clearAll = () => { timers.forEach(clearTimeout); timers = []; };
 
-  // live clock in the warning strip
   const pad = (n) => String(n).padStart(2, '0');
-  function tick() {
-    const d = new Date();
-    $('clock').textContent = pad(d.getHours()) + ':' + pad(d.getMinutes()) + ':' + pad(d.getSeconds());
-  }
-  tick(); setInterval(tick, 1000);
+  function tick() { const d = new Date(); $('clock').textContent = pad(d.getHours()) + ':' + pad(d.getMinutes()); }
+  tick(); setInterval(tick, 10000);
 
-  function show(stage) {
-    ['idle', 'scan', 'ok'].forEach((s) => { $('stage-' + s).hidden = s !== stage; });
+  function stage(name) {
+    $('st-idle').style.display = name === 'idle' ? 'grid' : 'none';
+    $('st-scan').hidden = name !== 'scan';
+    $('st-ok').hidden = name !== 'ok';
   }
-
-  function setVisitor(name) {
-    const clean = name.trim().toUpperCase().slice(0, 24);
-    $('who').textContent = clean || '방문자';
-    $('cl').textContent = 'CL-1';
+  // the Director's names: case, periods and extra spaces are ignored ("s.weiss", "SASCHA  WEISS")
+  const DIRECTOR = ['s weiss', 'sascha weiss', 'alexander weiss'];
+  const normalize = (s) => s.toLowerCase().replace(/\./g, ' ').replace(/\s+/g, ' ').trim();
+  let director = false;
+  function setVisitor(raw) {
+    const name = raw.trim().toUpperCase().slice(0, 24);
+    const isDirector = director = DIRECTOR.includes(normalize(raw));
+    $('who').textContent = name || 'VISITOR';
+    $('role').textContent = isDirector ? 'DIRECTOR' : 'GUEST';
+    $('access').textContent = isDirector ? 'Director' : 'Guest';
+    $('greet').textContent = isDirector ? '환영합니다, 국장님.' : '환영합니다, ' + (name || '방문자') + '님';
+    $('greet-sub').textContent = isDirector ? '문이 열립니다.' : '문이 열립니다. 방문자 권한으로 입장합니다.';
   }
 
   function openGate(instant) {
-    timers.forEach(clearTimeout); timers = [];
+    clearAll();
     lobby.inert = false;
     document.body.classList.remove('locked');
+    gate.classList.add('granted');
     if (instant) {
+      lobby.classList.add('notrans'); lobby.classList.remove('behind');
       gate.hidden = true;
+      requestAnimationFrame(() => lobby.classList.remove('notrans'));
     } else {
-      gate.classList.add('unlocking');
-      timers.push(setTimeout(() => { gate.classList.remove('unlocking'); gate.classList.add('opened'); }, reduced ? 50 : 750));
-      timers.push(setTimeout(() => { gate.hidden = true; }, reduced ? 400 : 2600));
+      gate.classList.add('open');
+      lobby.classList.remove('behind');
+      later(() => { gate.hidden = true; }, reduced ? 450 : 1700);
     }
-    if (location.hash !== '#lobby') { try { history.replaceState(null, '', '#lobby'); } catch (e) { location.hash = 'lobby'; } }
+    if (!isRoute(location.hash.slice(1))) { try { history.replaceState(null, '', '#lobby'); } catch (e) {} }
+    route();
   }
 
   function closeGate() {
-    timers.forEach(clearTimeout); timers = [];
+    clearAll();
+    window.scrollTo(0, 0);
     gate.hidden = false;
-    gate.classList.remove('opened', 'unlocking');
+    void gate.offsetWidth;
+    gate.classList.remove('open', 'granted');
+    lobby.classList.add('behind');
     lobby.inert = true;
     document.body.classList.add('locked');
-    window.scrollTo(0, 0);
-    show('idle');
-    $('actions').hidden = false;
-    $('verify').disabled = false;
-    $('c-state').textContent = '대기 중';
-    $('log').textContent = '';
-    $('bar').style.width = '0';
-    try { history.replaceState(null, '', location.pathname + location.search); } catch (e) { location.hash = ''; }
-    $('codename').focus();
+    stage('idle');
+    $('st-scan').querySelectorAll('li').forEach((li) => { li.className = 'wait'; });
+    try { history.replaceState(null, '', location.pathname + location.search); } catch (e) {}
+    later(() => $('codename').focus(), 900);
   }
 
-  const checks = [
-    ['출입증 판독', '완료'],
-    ['생체 서명 대조', '일치'],
-    ['인지 오염 검사', '음성'],
-    ['기억 처리 대상 조회', '해당 없음'],
-    ['반입 물품 스캔', '이상 없음'],
-  ];
-
-  form.addEventListener('submit', (e) => {
+  $('card').addEventListener('submit', (e) => {
     e.preventDefault();
-    const name = $('codename').value;
-    setVisitor(name);
-    $('verify').disabled = true;
-    $('skip').hidden = true;
-    $('c-state').textContent = '확인 중';
-    show('scan');
-    const log = $('log');
-    log.textContent = '';
-    const step = reduced ? 120 : 520;
-
-    checks.forEach(([label, result], i) => {
-      timers.push(setTimeout(() => {
-        const li = document.createElement('li');
-        li.className = 'pass';
-        const a = document.createElement('span'); a.textContent = '> ' + label;
-        const b = document.createElement('span'); b.textContent = result;
-        li.append(a, b); log.append(li);
-        $('bar').style.width = ((i + 1) / checks.length * 100) + '%';
-      }, step * (i + 1)));
+    setVisitor($('codename').value);
+    stage('scan');
+    const items = $('st-scan').querySelectorAll('li');
+    const step = reduced ? 150 : 650;
+    items.forEach((li, i) => {
+      later(() => { li.className = ''; }, step * i);
+      later(() => { li.className = 'done'; }, step * (i + 1));
     });
-
-    timers.push(setTimeout(() => {
-      const li = document.createElement('li');
-      li.className = 'grant';
-      const who = name.trim() ? name.trim().toUpperCase() : '방문자';
-      const a = document.createElement('span'); a.textContent = '> 출입 등급 부여: ' + who;
-      const b = document.createElement('span'); b.textContent = 'CL-1';
-      li.append(a, b); log.append(li);
-    }, step * (checks.length + 1)));
-
-    timers.push(setTimeout(() => {
-      show('ok');
-      $('actions').hidden = true;
-      $('c-state').textContent = '승인';
-    }, step * (checks.length + 2.4)));
-
-    timers.push(setTimeout(() => openGate(false), step * (checks.length + 2.4) + (reduced ? 200 : 900)));
+    later(() => { stage('ok'); gate.classList.add('granted'); }, step * (items.length + 1));
+    later(() => openGate(false), step * (items.length + 1) + (reduced ? 150 : 900));
   });
+  $('visitor').addEventListener('click', () => { setVisitor(''); openGate(false); });
+  $('exit').addEventListener('click', closeGate);
 
-  $('skip').addEventListener('click', () => { setVisitor(''); openGate(false); });
-  $('exit').addEventListener('click', () => { $('skip').hidden = false; closeGate(); });
-
-  // lobby: sealed links, search, mobile menu
+  // ---------- lobby: toasts, routing between home and sub pages ----------
   let toastTimer;
   function toast(head, text) {
     $('toast-h').textContent = head; $('toast-t').textContent = text;
     $('toast').hidden = false; clearTimeout(toastTimer);
-    toastTimer = setTimeout(() => { $('toast').hidden = true; }, 3200);
+    toastTimer = setTimeout(() => { $('toast').hidden = true; }, 3400);
   }
+  const RANK_RULE = { A: 'A급 요원만', K: 'K급 이상 요원만', Q: 'Q급 요원만' };
+  const homeView = $('home-view');
+  const views = Array.from(document.querySelectorAll('.view'));
+  const viewOf = (h) => views.find((v) => v.dataset.view === h);
+  const allowed = (rank) => !rank || director;
+  const deny = (label, rank) => toast('ACCESS DENIED', '“' + label + '”은(는) ' + RANK_RULE[rank] + ' 열람할 수 있습니다. 현재 권한: 방문자');
+  function isRoute(h) {
+    if (!h) return false;
+    if (h === 'lobby' || viewOf(h)) return true;
+    try { return !!homeView.querySelector('#' + CSS.escape(h)); } catch (e) { return false; }
+  }
+  function showHome() { homeView.hidden = false; views.forEach((x) => { x.hidden = true; }); }
+  function route() {
+    const h = location.hash.slice(1);
+    const v = viewOf(h);
+    if (v && !allowed(v.dataset.rank)) {
+      deny(v.dataset.title, v.dataset.rank);
+      try { history.replaceState(null, '', '#lobby'); } catch (e) {}
+      showHome(); return;
+    }
+    if (v) { homeView.hidden = true; views.forEach((x) => { x.hidden = x !== v; }); window.scrollTo(0, 0); return; }
+    showHome();
+    let target = null;
+    if (h && h !== 'lobby') { try { target = homeView.querySelector('#' + CSS.escape(h)); } catch (e) {} }
+    if (target) requestAnimationFrame(() => target.scrollIntoView());
+    else window.scrollTo(0, 0);
+  }
+  window.addEventListener('hashchange', route);
+
   lobby.addEventListener('click', (e) => {
-    const a = e.target.closest('a[data-cl]');
+    const a = e.target.closest('a');
     if (!a) return;
-    e.preventDefault();
-    const need = Number(a.dataset.cl);
-    if (need <= 1) toast('문서 준비 중', '“' + a.textContent.trim() + '” 문서는 아직 공개되지 않았습니다.');
-    else toast('열람 권한 부족', '이 문서는 CL-' + need + ' 이상만 열람할 수 있습니다. 현재 등급은 CL-1입니다.');
+    if (a.closest('#nav')) { $('nav').classList.remove('open'); $('menu-btn').setAttribute('aria-expanded', 'false'); }
+    const rank = a.dataset.rank;
+    if (rank && !allowed(rank)) { e.preventDefault(); deny(a.dataset.title || a.textContent.trim(), rank); }
   });
-  $('home').addEventListener('click', (e) => { e.preventDefault(); window.scrollTo({ top: 0, behavior: reduced ? 'auto' : 'smooth' }); });
+
+  // site search over the home sections and sub pages
+  function textOf(el) {
+    const w = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
+    const parts = [];
+    while (w.nextNode()) {
+      const n = w.currentNode;
+      if (n.parentElement.closest('.crumbs, .meta-line, .back')) continue;
+      parts.push(n.nodeValue);
+    }
+    return parts.join(' ').replace(/\s+/g, ' ').trim();
+  }
+  function search(q) {
+    const needle = q.toLowerCase();
+    const items = [
+      ...Array.from(homeView.querySelectorAll('section[id]')).map((s) => ({ title: s.dataset.title, hash: s.id, text: textOf(s) })),
+      ...views.filter((v) => v.dataset.view !== 'search').map((v) => ({ title: v.dataset.title, hash: v.dataset.view, rank: v.dataset.rank, text: textOf(v) })),
+    ];
+    const hits = items.filter((it) => (it.title + ' ' + it.text).toLowerCase().includes(needle));
+    $('s-sum').textContent = '“' + q + '” 검색 결과 ' + hits.length + '건';
+    const list = $('s-list'); list.textContent = '';
+    hits.forEach((it) => {
+      const li = document.createElement('li');
+      const a = document.createElement('a');
+      a.href = '#' + it.hash; a.textContent = it.title;
+      if (it.rank) { a.dataset.rank = it.rank; a.dataset.title = it.title; }
+      li.append(a);
+      if (it.rank && !allowed(it.rank)) {
+        const lock = document.createElement('span'); lock.className = 'lock'; lock.textContent = '열람 제한 · ' + RANK_RULE[it.rank].replace('만', '');
+        li.append(lock);
+      } else {
+        const text = it.text.replace(/\s+/g, ' ').trim();
+        const i = text.toLowerCase().indexOf(needle);
+        const p = document.createElement('p');
+        if (i >= 0) {
+          const start = Math.max(0, i - 40);
+          p.append((start > 0 ? '…' : '') + text.slice(start, i));
+          const m = document.createElement('mark'); m.textContent = text.slice(i, i + q.length); p.append(m);
+          p.append(text.slice(i + q.length, i + q.length + 60) + '…');
+        } else p.textContent = text.slice(0, 100) + '…';
+        li.append(p);
+      }
+      list.append(li);
+    });
+    if (!hits.length) { const li = document.createElement('li'); li.innerHTML = '<p>일치하는 문서가 없습니다. 다른 검색어로 다시 시도해 주십시오.</p>'; list.append(li); }
+    if (location.hash === '#search') route(); else location.hash = 'search';
+  }
   $('search').addEventListener('submit', (e) => {
     e.preventDefault();
     const q = $('q').value.trim();
-    toast('검색 제한', q ? '“' + q + '”에 대한 결과를 보려면 CL-2 이상이 필요합니다.' : '기록 번호나 키워드를 입력하세요.');
+    if (!q) { toast('SEARCH', '검색어를 입력하세요.'); return; }
+    if (FORBIDDEN.test(q)) { milan(); return; }
+    search(q);
   });
+
+  // ---------- forbidden keyword "Milan": glitch, security alert, ejection to the gate ----------
+  const FORBIDDEN = /(^|\s)milan(\s|$)/i;
+  const GLYPHS = '█▓▒░#%&@$*';
+  let haunted = false, gTimers = [], noiseRaf = 0, tearInt = 0, corruptInt = 0, qInt = 0, corrupted = [], audio = null;
+  const gl = (fn, ms) => gTimers.push(setTimeout(fn, ms));
+  const scramble = (str, rate) => Array.from(str).map((ch) => (/\s/.test(ch) || Math.random() > rate) ? ch : GLYPHS[Math.floor(Math.random() * GLYPHS.length)]).join('');
+
+  function startNoise() {
+    const c = $('noise'), ctx = c.getContext('2d');
+    c.width = 160; c.height = 100;
+    const img = ctx.createImageData(c.width, c.height);
+    const draw = () => {
+      const d = img.data;
+      for (let i = 0; i < d.length; i += 4) { const v = Math.random() * 255 | 0; d[i] = v; d[i + 1] = v * .55; d[i + 2] = v * .6; d[i + 3] = 255; }
+      ctx.putImageData(img, 0, 0);
+      noiseRaf = requestAnimationFrame(draw);
+    };
+    draw();
+  }
+  function startTears() {
+    const box = $('tear'); box.textContent = '';
+    const bars = ['inv', 'hue', 'red', 'inv', 'red', 'hue', 'inv'].map((k) => { const i = document.createElement('i'); i.className = k; box.append(i); return i; });
+    tearInt = setInterval(() => bars.forEach((b) => {
+      b.style.display = Math.random() < .45 ? 'block' : 'none';
+      b.style.top = (Math.random() * 100) + '%';
+      b.style.height = (2 + Math.random() * 46) + 'px';
+      b.style.transform = 'translateX(' + ((Math.random() - .5) * 30) + 'px)';
+    }), 70);
+  }
+  function corruptText() {
+    const w = document.createTreeWalker(lobby, NodeFilter.SHOW_TEXT);
+    const nodes = [];
+    while (w.nextNode()) { const n = w.currentNode; if (n.nodeValue.trim().length > 1) nodes.push(n); }
+    corrupted = nodes.map((n) => [n, n.nodeValue]);
+    corruptInt = setInterval(() => corrupted.forEach(([n, orig]) => { n.nodeValue = Math.random() < .35 ? scramble(orig, .5) : orig; }), 90);
+  }
+  function playStatic() {
+    try {
+      const Ctx = window.AudioContext || window.webkitAudioContext;
+      if (!Ctx) return;
+      const ac = new Ctx(), sr = ac.sampleRate;
+      const buf = ac.createBuffer(1, sr * 2, sr), d = buf.getChannelData(0);
+      for (let i = 0; i < d.length; i++) d[i] = (Math.random() * 2 - 1) * (Math.random() < .02 ? 1 : .35);
+      const src = ac.createBufferSource(); src.buffer = buf; src.loop = true;
+      const bp = ac.createBiquadFilter(); bp.type = 'bandpass'; bp.frequency.value = 2200; bp.Q.value = .6;
+      const g = ac.createGain(); g.gain.value = .05;
+      src.connect(bp).connect(g).connect(ac.destination); src.start();
+      const drone = ac.createOscillator(); drone.type = 'sawtooth'; drone.frequency.value = 52;
+      const lp = ac.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 300;
+      const dg = ac.createGain(); dg.gain.value = .05;
+      drone.connect(lp).connect(dg).connect(ac.destination); drone.start();
+      drone.frequency.linearRampToValueAtTime(36, ac.currentTime + 6);
+      const gate = setInterval(() => { g.gain.setTargetAtTime(Math.random() < .3 ? .14 : .02 + Math.random() * .05, ac.currentTime, .01); }, 70);
+      audio = { ac, gate };
+    } catch (e) { audio = null; }
+  }
+  function beep() {
+    if (!audio) return;
+    try {
+      const ac = audio.ac;
+      [0, .18].forEach((t) => {
+        const o = ac.createOscillator(), g = ac.createGain(), at = ac.currentTime + t;
+        o.type = 'square'; o.frequency.value = 880;
+        g.gain.setValueAtTime(.0001, at); g.gain.exponentialRampToValueAtTime(.06, at + .01); g.gain.exponentialRampToValueAtTime(.0001, at + .12);
+        o.connect(g).connect(ac.destination); o.start(at); o.stop(at + .14);
+      });
+    } catch (e) {}
+  }
+  function stopAudio() { if (!audio) return; clearInterval(audio.gate); try { audio.ac.close(); } catch (e) {} audio = null; }
+
+  function milan() {
+    if (haunted) return;
+    haunted = true;
+    lobby.inert = true; document.body.classList.add('locked');
+    $('toast').hidden = true; $('q').blur();
+    $('glitch').hidden = false;
+    if (!reduced) lobby.classList.add('glitching');
+    startNoise(); startTears(); corruptText(); playStatic();
+    qInt = setInterval(() => { $('q').value = scramble('MILAN', .6); }, 80);
+    gl(showAlert, reduced ? 400 : 1600);
+  }
+  function showAlert() {
+    $('sec-alert').hidden = false; beep();
+    const lines = $('sa-lines'); lines.textContent = '';
+    const msgs = [
+      ['허가되지 않은 검색어가 감지되었습니다.', ''],
+      ['요청하신 기록은 존재하지 않습니다.', ''],
+      ['존재해서는 안 됩니다.', 'bad'],
+      ['이 접속은 기록되었습니다. 보안 규정에 따라 세션을 종료합니다.', ''],
+    ];
+    msgs.forEach(([t, cls], i) => gl(() => {
+      const p = document.createElement('p'); p.textContent = t;
+      if (cls) { p.className = cls; beep(); }
+      lines.append(p);
+    }, 350 + i * 650));
+    const start = 350 + msgs.length * 650;
+    $('sa-n').textContent = '3';
+    gl(() => { $('sa-count').hidden = false; }, start);
+    [2, 1, 0].forEach((n, k) => gl(() => { $('sa-n').textContent = String(n); }, start + (k + 1) * 1000));
+    gl(eject, start + 3150);
+  }
+  function eject() {
+    $('blackout').classList.remove('fade'); $('blackout').hidden = false;
+    stopAudio();
+    clearInterval(tearInt); clearInterval(corruptInt); clearInterval(qInt); cancelAnimationFrame(noiseRaf);
+    corrupted.forEach(([n, orig]) => { n.nodeValue = orig; }); corrupted = [];
+    lobby.classList.remove('glitching');
+    $('glitch').hidden = true; $('sec-alert').hidden = true; $('sa-count').hidden = true;
+    $('q').value = ''; $('s-list').textContent = '';
+    closeGate();
+    gl(() => $('blackout').classList.add('fade'), 900);
+    gl(() => { $('blackout').hidden = true; $('blackout').classList.remove('fade'); haunted = false; gTimers = []; }, 1900);
+  }
+
+  // entity report form (page-only: shows a receipt, sends nothing)
+  $('report-form').addEventListener('submit', (e) => {
+    e.preventDefault();
+    const missing = [['r-where', '목격 장소'], ['r-desc', '현상 설명']].filter(([id]) => !$(id).value.trim());
+    if (missing.length) {
+      $('r-error').textContent = missing.map((m) => m[1]).join(', ') + ' 항목을 입력해 주십시오.';
+      $('r-error').hidden = false; $(missing[0][0]).focus(); return;
+    }
+    $('r-error').hidden = true;
+    const d = new Date();
+    $('r-num').textContent = 'TIP-' + d.getFullYear() + pad(d.getMonth() + 1) + pad(d.getDate()) + '-' + String(Math.floor(1000 + Math.random() * 9000));
+    $('report-form').hidden = true; $('receipt').hidden = false;
+    window.scrollTo({ top: 0, behavior: reduced ? 'auto' : 'smooth' });
+  });
+  $('r-new').addEventListener('click', () => { $('report-form').reset(); $('report-form').hidden = false; $('receipt').hidden = true; });
+
   $('menu-btn').addEventListener('click', () => {
-    const open = $('mainnav').classList.toggle('open');
+    const open = $('nav').classList.toggle('open');
     $('menu-btn').setAttribute('aria-expanded', String(open));
   });
   $('totop').addEventListener('click', () => window.scrollTo({ top: 0, behavior: reduced ? 'auto' : 'smooth' }));
 
-  // a link to #lobby skips the gate
-  if (location.hash === '#lobby') { setVisitor(''); openGate(true); }
+  // a link to the lobby, a section or a sub page skips the gate
+  if (isRoute(location.hash.slice(1))) { setVisitor(''); openGate(true); }
   else { document.body.classList.add('locked'); }
 })();
 </script>
